@@ -127,7 +127,7 @@ def build(db_path: str = config.DB_PATH) -> str:
     if not data["live"]:
         with open(os.path.join(DOCS, "dashboard.html"), "w") as fh:
             fh.write(LETTER_PAGE.format(title="Maple Momentum: dashboard", body=(
-                "<h1>The dashboard goes live in January 2027</h1><p>Holdings, every trade with its reason, "
+                "<h1>The dashboard goes live on December 1, 2026</h1><p>Holdings, every trade with its reason, "
                 "and performance against XIU will appear here after the fund's first trading day.</p>")))
         data["letters"] = _letters(None)
     with open(os.path.join(DOCS, "site.json"), "w") as fh:

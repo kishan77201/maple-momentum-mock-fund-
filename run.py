@@ -152,8 +152,8 @@ def cmd_compare(args):
             "compare the variants with each other, not with the benchmark.", "",
           "| Variant | " + " | ".join(fmt.columns) + " |", "|" + " --- |" * (len(fmt.columns) + 1)]
     md += [f"| {name} | " + " | ".join(row) + " |" for name, row in fmt.iterrows()]
-    os.makedirs("reports", exist_ok=True)
-    path = os.path.join("reports", "rule_comparison.md")
+    path = args.out
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     with open(path, "w") as fh:
         fh.write("\n".join(md) + "\n")
     print("\n".join(md))
@@ -182,6 +182,8 @@ def main():
         if name in ("backtest", "compare"):
             p.add_argument("--start", required=True)
             p.add_argument("--end")
+        if name == "compare":
+            p.add_argument("--out", default="reports/rule_comparison.md")
         if name == "letter":
             p.add_argument("--month", required=True, help="YYYY-MM")
     args = ap.parse_args()

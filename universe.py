@@ -1,8 +1,12 @@
 """Investment universe: S&P/TSX 60 constituents with GICS sectors.
 
 Two layers:
-1. UNIVERSE: today's constituents. !!! VERIFY against the current S&P/TSX 60 before
-   going live and every quarter; this starter list was written from memory.
+1. UNIVERSE: today's constituents, checked on 2026-11-29 against the published
+   list as of 2026-01-31 (Wikipedia, sourced from TMX) and S&P DJI announcements
+   through September 2026 (no TSX 60 changes found after 2025-12-22).
+   Re-check every quarter: S&P's December review is announced in early December
+   and takes effect around December 21. Watch the pending Anglo American-Teck
+   merger, which would remove TECK-B.TO when it completes.
 2. universe_history.csv (optional, point-in-time membership): one row per stint
    in the index, with columns ticker,sector,start_date,end_date. A blank start
    means "member before the data starts"; a blank end means "still a member".
@@ -25,12 +29,11 @@ UNIVERSE = {
     # Financials
     "RY.TO": "Financials", "TD.TO": "Financials", "BNS.TO": "Financials",
     "BMO.TO": "Financials", "CM.TO": "Financials", "NA.TO": "Financials",
-    "MFC.TO": "Financials", "SLF.TO": "Financials", "GWO.TO": "Financials",
-    "POW.TO": "Financials", "IFC.TO": "Financials", "BN.TO": "Financials",
-    "BAM.TO": "Financials", "X.TO": "Financials", "FFH.TO": "Financials",
+    "MFC.TO": "Financials", "SLF.TO": "Financials", "POW.TO": "Financials", "IFC.TO": "Financials", "BN.TO": "Financials",
+    "BAM.TO": "Financials", "FFH.TO": "Financials",
     # Energy
     "ENB.TO": "Energy", "TRP.TO": "Energy", "CNQ.TO": "Energy", "SU.TO": "Energy",
-    "CVE.TO": "Energy", "IMO.TO": "Energy", "TOU.TO": "Energy", "ARX.TO": "Energy",
+    "CVE.TO": "Energy", "IMO.TO": "Energy", "TOU.TO": "Energy",
     "PPL.TO": "Energy", "CCO.TO": "Energy",
     # Materials
     "ABX.TO": "Materials", "AEM.TO": "Materials", "WPM.TO": "Materials",
@@ -39,7 +42,6 @@ UNIVERSE = {
     # Industrials
     "CNR.TO": "Industrials", "CP.TO": "Industrials", "WCN.TO": "Industrials",
     "TRI.TO": "Industrials", "WSP.TO": "Industrials", "CAE.TO": "Industrials",
-    "TFII.TO": "Industrials", "TIH.TO": "Industrials",
     # Information Technology
     "SHOP.TO": "Information Technology", "CSU.TO": "Information Technology",
     "OTEX.TO": "Information Technology", "GIB-A.TO": "Information Technology",
@@ -55,7 +57,7 @@ UNIVERSE = {
     "BCE.TO": "Communication Services", "T.TO": "Communication Services",
     "RCI-B.TO": "Communication Services",
     # Utilities
-    "FTS.TO": "Utilities", "EMA.TO": "Utilities", "H.TO": "Utilities",
+    "FTS.TO": "Utilities", "EMA.TO": "Utilities", "H.TO": "Utilities", "BIP-UN.TO": "Utilities",
     # Real Estate
     "FSV.TO": "Real Estate",
 }

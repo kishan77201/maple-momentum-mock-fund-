@@ -89,17 +89,17 @@ To publish: **Settings → Pages → Deploy from a branch → `main` / `/docs`**
 3. The workflow runs every weekday at 22:30 UTC, after the TSX close. It commits `fund.db`, new letters and the dashboard back to the repo.
 4. On your start date, trigger the first run by hand from the **Actions** tab.
 
-## Before you go live (January 2027)
+## Before you go live (December 1, 2026)
 
-- [ ] Check `universe.py` against the current S&P/TSX 60 constituents.
-- [ ] Run `python run.py compare --start 2021-01-04` on real prices. Decide on the trailing stop and log the decision in the mandate's rule-change table.
+- [x] Check `universe.py` against the current S&P/TSX 60 constituents (done 2026-11-29; re-check after S&P's December review).
+- [ ] Read `research/rule_comparison.md`, which GitHub Actions builds on real prices whenever the rules change. Decide on the trailing stop and log the decision in the mandate's rule-change table.
 - [ ] Set `FUND_RISK_FREE_RATE` to the current 3-month T-bill yield.
 - [ ] Freeze the rules. From go-live, change them only between months, with a logged reason.
 - [ ] Write the portfolio manager commentary in each monthly letter yourself.
 
 ## Improvements built in
 
-- **Point-in-time universe.** Copy `universe_history.example.csv` to `universe_history.csv` and fill it in from S&P Dow Jones Indices' TSX 60 change announcements. Backtests will then only rank stocks that were in the index on each date. This is the biggest fix for survivorship bias.
+- **Point-in-time universe.** `universe_history.csv` already holds the verified December 22, 2025 changes (CLS and FFH in; AQN and CAR.UN out). Add older changes from S&P Dow Jones Indices' TSX 60 change announcements. Backtests will then only rank stocks that were in the index on each date. This is the biggest fix for survivorship bias.
 - **Volatility targeting (test only).** Set `USE_VOL_TARGET = True` to scale the whole portfolio down when its recent volatility is above 12%. `compare` tests it against the trailing stop.
 - **Extra benchmarks.** FCCM (a live Canadian momentum ETF) and an equal-weight TSX 60 built from the fund's own price data. Letters and the website show all three.
 - **Attribution.** Each letter splits the month's result against the equal-weight TSX 60 into sector bets (allocation) and stock picks (selection).

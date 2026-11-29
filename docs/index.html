@@ -140,7 +140,7 @@ footer p{max-width:46em;margin:0 0 10px}
           <dt>Above 200-day average</dt><dd>Yes</dd>
         </dl>
         <p class="why" id="t-why">Bought because it ranked fourth of the 38 TSX 60 stocks trading above their 200-day average on risk-adjusted momentum, filling an open slot.</p>
-        <div class="stamp" id="t-stamp">Illustrative example. Real trades appear here from January 2027.</div>
+        <div class="stamp" id="t-stamp">Illustrative example. Real trades appear here from December 1, 2026.</div>
       </article>
     </div>
 
@@ -152,7 +152,7 @@ footer p{max-width:46em;margin:0 0 10px}
 
     <section id="rules" aria-labelledby="rules-h">
       <h2 id="rules-h">How the fund decides</h2>
-      <p class="intro">On the first trading day of each month the fund runs the same six steps. Between rebalances it only checks risk limits. The rules are frozen before launch and any change is logged with its date and reason.</p>
+      <p class="intro">On the first trading day of each month the fund runs the same six steps. Between rebalances it only checks risk limits. The rules are frozen at launch and any later change is logged with its date and reason.</p>
       <ol class="rules">
         <li><h3>Start with the TSX 60</h3><p>Only current index members are eligible: large, liquid Canadian companies.</p></li>
         <li><h3>Score risk-adjusted momentum</h3><p>Each stock's return from 12 months ago to 1 month ago, divided by its volatility. Steady winners rank above erratic ones.</p></li>
@@ -222,7 +222,7 @@ function chart(rows) {
 function renderPerf(s) {
   const el = document.getElementById("perf");
   if (!s || !s.live) {
-    el.innerHTML = `<div class="prelaunch"><p><strong>No track record yet.</strong> The fund goes live in January 2027. Until then this space stays empty on purpose: a backtest is a hypothesis, not a result.</p></div>`;
+    el.innerHTML = `<div class="prelaunch"><p><strong>No track record yet.</strong> The fund goes live on December 1, 2026. Until then this space stays empty on purpose: a backtest is a hypothesis, not a result.</p></div>`;
     return;
   }
   el.innerHTML = `<div class="perf-figs">
@@ -253,7 +253,7 @@ function renderTicket(t) {
 function renderLetters(list) {
   const ul = document.getElementById("letter-list");
   if (!list || !list.length) {
-    ul.outerHTML = `<div class="prelaunch"><p>The first letter, covering January 2027, will be published in the first week of February.</p></div>`;
+    ul.outerHTML = `<div class="prelaunch"><p>The first letter, covering December 2026, will be published in the first week of January.</p></div>`;
     return;
   }
   ul.innerHTML = list.map(l => `<li><a href="${l.href}">${l.title}<span>${l.summary}</span></a></li>`).join("");

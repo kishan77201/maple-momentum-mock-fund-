@@ -1,0 +1,43 @@
+# Runs the rule comparison on REAL Yahoo Finance prices whenever the rules or
+# strategy code change (or on demand from the Actions tab), and commits the
+# results to research/. Backtests are simulated: compare variants with each other.
+name: research-rule-comparison
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "config.py"
+      - "strategy.py"
+      - "engine.py"
+      - "universe.py"
+      - "universe_history.csv"
+      - ".github/workflows/research.yml"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: repo-writes
+  cancel-in-progress: false
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Rule comparison on real prices (2021 to today)
+        run: python run.py compare --start 2021-01-04 --out research/rule_comparison.md
+      - name: Commit results
+        run: |
+          git config user.name "fund-bot"
+          git config user.email "fund-bot@users.noreply.github.com"
+          git add research/ data/
+          git diff --cached --quiet || git commit -m "Research: rule comparison on real prices $(date -u +%F)"
+          git pull --rebase
+          git push
