@@ -105,13 +105,13 @@ def cmd_backtest(args):
 
 
 VARIANTS = [
-    ("Base: buffer 22, 15% stop, 10 bps", {}),
-    ("No trailing stop", {"USE_TRAILING_STOP": False}),
+    ("Live rules: buffer 22, no stop, 10 bps", {}),
+    ("With 15% trailing stop", {"USE_TRAILING_STOP": True}),
     ("No buffer (sell outside top 15)", {"BUFFER_RANK": config.N_HOLDINGS}),
     ("20 bps costs", {"COST_BPS": 20}),
     ("30 bps costs", {"COST_BPS": 30}),
-    ("No stop + 30 bps costs", {"USE_TRAILING_STOP": False, "COST_BPS": 30}),
-    ("Vol target 12% instead of stop", {"USE_VOL_TARGET": True, "USE_TRAILING_STOP": False}),
+    ("Stop + 30 bps costs", {"USE_TRAILING_STOP": True, "COST_BPS": 30}),
+    ("Vol target 12%", {"USE_VOL_TARGET": True}),
 ]
 
 
@@ -148,7 +148,10 @@ def cmd_compare(args):
     md = ["# Rule comparison (SIMULATED backtest)", "",
           f"Period from {args.start}{' to ' + args.end if args.end else ''}. "
           + ("Synthetic demo prices: results are meaningless. " if args.demo else "")
-          + "Backtests use today's TSX 60 list, which flatters momentum (survivorship bias): "
+          + ("Index membership is point-in-time only where universe_history.csv has dated changes; "
+             "earlier dates mostly use today's TSX 60 list, which flatters momentum (survivorship bias): "
+             if __import__("universe").point_in_time() else
+             "Backtests use today's TSX 60 list, which flatters momentum (survivorship bias): ")
             "compare the variants with each other, not with the benchmark.", "",
           "| Variant | " + " | ".join(fmt.columns) + " |", "|" + " --- |" * (len(fmt.columns) + 1)]
     md += [f"| {name} | " + " | ".join(row) + " |" for name, row in fmt.iterrows()]

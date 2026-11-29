@@ -59,7 +59,7 @@ To publish: **Settings → Pages → Deploy from a branch → `main` / `/docs`**
    - A holding is kept until it falls past **#22** (the sell buffer) or fails the trend filter.
    - Positions are about 6.5% each, with at most 30% in any sector. Sells happen before buys.
 3. **On every other day, it runs the risk checks.**
-   - Under review: sell any stock that falls 15% below its peak since purchase.
+   - (The 15% trailing stop is switched off: it lowered return and Sharpe and deepened drawdowns in the real-price backtest. `USE_TRAILING_STOP` keeps it available for testing.)
    - Trim any position that grows above 12% of NAV.
 4. Each trade costs 10 bps (the base case), only whole shares are bought, and at least 2% of NAV stays in cash.
 
@@ -92,7 +92,7 @@ To publish: **Settings → Pages → Deploy from a branch → `main` / `/docs`**
 ## Before you go live (December 1, 2026)
 
 - [x] Check `universe.py` against the current S&P/TSX 60 constituents (done 2026-11-29; re-check after S&P's December review).
-- [ ] Read `research/rule_comparison.md`, which GitHub Actions builds on real prices whenever the rules change. Decide on the trailing stop and log the decision in the mandate's rule-change table.
+- [x] Rule comparison on real prices (`research/rule_comparison.md`, rebuilt by GitHub Actions whenever the rules change). Trailing stop switched off on 2026-11-29 and logged in the mandate.
 - [ ] Set `FUND_RISK_FREE_RATE` to the current 3-month T-bill yield.
 - [ ] Freeze the rules. From go-live, change them only between months, with a logged reason.
 - [ ] Write the portfolio manager commentary in each monthly letter yourself.

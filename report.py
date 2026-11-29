@@ -9,7 +9,7 @@ import pandas as pd
 import config
 from ledger import Ledger
 
-BENCH_LABELS = {"benchmark": "XIU", "EW_TSX60": "EW TSX 60", "FCCM.TO": "FCCM"}
+BENCH_LABELS = {"benchmark": "XIU", "EW_TSX60": "EW TSX 60", "FCCM.NE": "FCCM", "FCCM.TO": "FCCM"}
 
 
 def load_series(db) -> pd.DataFrame:
@@ -105,7 +105,7 @@ def write_letter(ledger: Ledger, month: str, out_dir: str = config.LETTERS_DIR) 
     end, inception = in_m.index[-1], nav.index[0]
     upto = nav.loc[:end]
     m_start, y_start = in_m.index[0], pd.Timestamp(year=end.year, month=1, day=1)
-    benches = [c for c in ("benchmark", "EW_TSX60", "FCCM.TO") if c in nav.columns]
+    benches = [c for c in ("benchmark", "EW_TSX60", *config.EXTRA_BENCHMARKS) if c in nav.columns and nav[c].notna().any()]
 
     head = "| Period | Fund | " + " | ".join(BENCH_LABELS[c] for c in benches) + " | Fund − XIU |"
     rows = [head, "|" + " --- |" * (len(benches) + 3)]
@@ -154,7 +154,7 @@ def write_letter(ledger: Ledger, month: str, out_dir: str = config.LETTERS_DIR) 
          + (f" · volatility target running at {scale:.0%} exposure" if config.USE_VOL_TARGET else ""), "",
          "## Performance vs. benchmarks", "",
          "XIU is the official benchmark. The equal-weight TSX 60 (EW) shows how much came from equal "
-         "weighting alone; FCCM is a live Canadian momentum ETF.", "", *rows, "", *risk, "",
+         "weighting alone; FCCM, where shown, is a live Canadian momentum ETF.", "", *rows, "", *risk, "",
          f"Turnover this month: {turnover:.1%} of average NAV · Trades: {len(trades)}", ""]
 
     att = attribution(db, month)

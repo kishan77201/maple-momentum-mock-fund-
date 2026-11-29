@@ -11,7 +11,7 @@ START_CAPITAL = 500_000.00          # C$, paper money
 LIVE_START = "2026-12-01"           # first trading day of the live track record; the
                                     # daily job does nothing before this date
 BENCHMARK = "XIU.TO"              # iShares S&P/TSX 60 Index ETF (primary benchmark)
-EXTRA_BENCHMARKS = ["FCCM.TO"]      # Fidelity Canadian Momentum ETF (live momentum peer)
+EXTRA_BENCHMARKS = ["FCCM.NE"]      # Fidelity Canadian Momentum ETF, listed on Cboe Canada (Yahoo ".NE")
 # An equal-weight TSX 60 index is also computed from the universe's own prices, to
 # separate the momentum effect from the plain equal-weighting effect.
 
@@ -31,7 +31,9 @@ MAX_POSITION = 0.10                 # max target weight per stock
 TRIM_TRIGGER = 0.12                 # trim back to target if drift exceeds this
 SECTOR_CAP = 0.30                   # max weight per GICS sector
 MIN_CASH = 0.02                     # minimum cash as share of NAV
-USE_TRAILING_STOP = True            # UNDER REVIEW: decide with `python run.py compare` before go-live
+USE_TRAILING_STOP = False           # OFF at launch (decided 2026-11-29). Real-price comparison,
+                                    # 2021-01 to 2026-11: no stop 19.1%/yr, Sharpe 1.30, max drop -11.1%
+                                    # vs 15% stop 13.8%/yr, Sharpe 1.05, max drop -17.9%. See research/.
 TRAILING_STOP = 0.15                # sell if close falls 15% below peak since purchase
 TRADE_THRESHOLD = 0.01              # resize only if >1 percentage point off target
 
