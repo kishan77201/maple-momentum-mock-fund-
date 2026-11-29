@@ -12,6 +12,8 @@ on:
       - "engine.py"
       - "universe.py"
       - "universe_history.csv"
+      - "run.py"
+      - "data.py"
       - ".github/workflows/research.yml"
   workflow_dispatch: {}
 
@@ -31,6 +33,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
+      - name: Tests
+        run: python -m pytest -q
       - name: Rule comparison on real prices (2021 to today)
         run: python run.py compare --start 2021-01-04 --out research/rule_comparison.md
       - name: Commit results

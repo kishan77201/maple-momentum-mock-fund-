@@ -17,6 +17,7 @@ import pandas as pd
 
 import config
 import sitebuild
+import universe
 from data import demo_prices, load_prices
 from engine import run_day
 from ledger import Ledger
@@ -150,9 +151,9 @@ def cmd_compare(args):
           + ("Synthetic demo prices: results are meaningless. " if args.demo else "")
           + ("Index membership is point-in-time only where universe_history.csv has dated changes; "
              "earlier dates mostly use today's TSX 60 list, which flatters momentum (survivorship bias): "
-             if __import__("universe").point_in_time() else
+             if universe.point_in_time() else
              "Backtests use today's TSX 60 list, which flatters momentum (survivorship bias): ")
-            "compare the variants with each other, not with the benchmark.", "",
+          + "compare the variants with each other, not with the benchmark.", "",
           "| Variant | " + " | ".join(fmt.columns) + " |", "|" + " --- |" * (len(fmt.columns) + 1)]
     md += [f"| {name} | " + " | ".join(row) + " |" for name, row in fmt.iterrows()]
     path = args.out
