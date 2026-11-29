@@ -1,0 +1,8 @@
+__pycache__/
+backtest.db
+compare_tmp.db
+letters/backtest/
+reports/
+*.png
+.env
+.pytest_cache/

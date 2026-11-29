@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maple Momentum — a rules-based paper fund on the TSX 60</title>
+<meta name="description" content="A C$500,000 paper portfolio of TSX 60 stocks run by Kishan Sureshkumar. Rules pick the stocks, and every trade comes with its reason.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --spruce:#1E4A3D; --ink:#15202E; --frost:#EDF1EF; --paper:#FFFFFF; --sap:#B9852B; --slate:#5A6A70;
+  --line:#D6DEDA; --spruce-soft:#DCE7E2;
+  --display:"Bricolage Grotesque",system-ui,sans-serif; --body:"Source Serif 4",Georgia,serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--frost);color:var(--ink);font:400 1.125rem/1.65 var(--body);-webkit-font-smoothing:antialiased}
+a{color:var(--spruce);text-underline-offset:.18em}
+a:focus-visible,button:focus-visible{outline:3px solid var(--sap);outline-offset:3px;border-radius:4px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+
+/* nav */
+.top{display:flex;align-items:center;justify-content:space-between;padding:22px 0}
+.brand{font:800 1.15rem/1 var(--display);letter-spacing:-.01em;color:var(--ink);text-decoration:none;display:flex;align-items:center;gap:10px}
+.brand svg{width:26px;height:26px}
+.top nav{display:flex;gap:22px;font:500 .95rem var(--display)}
+.top nav a{color:var(--ink);text-decoration:none}
+.top nav a:hover{color:var(--spruce);text-decoration:underline}
+
+/* hero */
+.hero{display:grid;grid-template-columns:1.15fr .85fr;gap:56px;align-items:center;padding:56px 0 88px}
+h1{font:800 clamp(2.5rem,5.6vw,4.4rem)/1.02 var(--display);letter-spacing:-.035em;margin:0 0 24px;color:var(--ink);max-width:13ch}
+.lede{font-size:1.25rem;line-height:1.6;color:#2C3A44;max-width:34em;margin:0 0 32px}
+.actions{display:flex;gap:14px;flex-wrap:wrap}
+.btn{font:600 1rem var(--display);padding:14px 22px;border-radius:8px;text-decoration:none;border:2px solid var(--spruce)}
+.btn.primary{background:var(--spruce);color:#fff}
+.btn.primary:hover{background:#173A30}
+.btn.ghost{color:var(--spruce);background:transparent}
+.btn.ghost:hover{background:var(--spruce-soft)}
+
+/* the trade ticket: the one memorable thing */
+.ticket{background:var(--paper);border-radius:6px;padding:26px 26px 22px;position:relative;
+  box-shadow:0 1px 0 var(--line),0 24px 48px -28px rgba(21,32,46,.45);font-family:var(--display);
+  transform-origin:top center;animation:print 900ms cubic-bezier(.2,.8,.2,1) both 200ms}
+.ticket::after{content:"";position:absolute;left:0;right:0;bottom:-10px;height:10px;
+  background:radial-gradient(circle at 7px 0,transparent 6px,var(--paper) 6.5px) 0 0/14px 10px repeat-x}
+@keyframes print{from{clip-path:inset(0 0 100% 0);transform:translateY(-12px)}to{clip-path:inset(0 0 -12px 0);transform:none}}
+.ticket .row{display:flex;justify-content:space-between;gap:12px;font-size:.92rem;color:var(--slate)}
+.ticket .side{font:800 2.4rem/1 var(--display);letter-spacing:-.03em;color:var(--spruce);margin:14px 0 2px}
+.ticket .side.sell{color:#8A3B2E}
+.ticket .what{font-size:1.05rem;color:var(--ink);margin-bottom:16px;font-variant-numeric:tabular-nums}
+.ticket dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0 0 16px;padding:14px 0;border-top:1px dashed var(--line);border-bottom:1px dashed var(--line);font-size:.92rem}
+.ticket dt{color:var(--slate)} .ticket dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.ticket .why{font:400 1rem/1.55 var(--body);color:#2C3A44;margin:0}
+.ticket .stamp{margin-top:16px;font-size:.82rem;color:var(--sap);font-weight:600}
+
+/* sections */
+section{padding:72px 0;border-top:1px solid var(--line)}
+h2{font:800 clamp(1.8rem,3.4vw,2.5rem)/1.1 var(--display);letter-spacing:-.025em;margin:0 0 14px;max-width:26ch;text-wrap:balance}
+.intro{max-width:40em;color:#2C3A44;margin:0 0 36px}
+.prose{max-width:40em}
+
+/* performance */
+.perf-figs{display:flex;flex-wrap:wrap;gap:40px;margin:8px 0 28px}
+.fig .v{font:800 2.2rem/1 var(--display);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.fig .k{font:500 .92rem var(--display);color:var(--slate);margin-top:6px}
+.chart{background:var(--paper);border-radius:6px;padding:18px;border:1px solid var(--line)}
+.chart svg{display:block;width:100%;height:auto}
+.legend{display:flex;gap:20px;font:500 .9rem var(--display);color:var(--slate);margin:12px 0 0}
+.legend i{display:inline-block;width:18px;height:3px;border-radius:2px;margin-right:8px;vertical-align:middle}
+.prelaunch{background:var(--paper);border-left:4px solid var(--sap);padding:22px 24px;border-radius:0 6px 6px 0;max-width:40em}
+.prelaunch p{margin:0}
+
+/* rules: a real sequence, so numbered */
+.rules{counter-reset:r;list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,1fr);gap:0 56px}
+.rules li{counter-increment:r;padding:22px 0 22px 56px;position:relative;border-bottom:1px solid var(--line)}
+.rules li::before{content:counter(r);position:absolute;left:0;top:18px;font:800 2rem/1 var(--display);color:var(--sap)}
+.rules h3{font:600 1.15rem/1.3 var(--display);margin:0 0 6px}
+.rules p{margin:0;font-size:1.02rem;color:#2C3A44}
+
+/* evidence */
+.evidence{display:grid;grid-template-columns:repeat(3,1fr);gap:32px;margin-top:8px}
+.evidence .big{font:800 2.6rem/1 var(--display);letter-spacing:-.03em;color:var(--spruce);font-variant-numeric:tabular-nums}
+.evidence p{font-size:1rem;margin:10px 0 0;color:#2C3A44}
+
+/* letters */
+.letters{list-style:none;padding:0;margin:0;max-width:40em}
+.letters li{border-bottom:1px solid var(--line)}
+.letters a{display:flex;justify-content:space-between;padding:16px 0;font:600 1.1rem var(--display);text-decoration:none;color:var(--ink)}
+.letters a:hover{color:var(--spruce)}
+.letters span{color:var(--slate);font-weight:400}
+
+/* about */
+.about{display:grid;grid-template-columns:auto 1fr;gap:36px;align-items:start}
+.mono{width:112px;height:112px;border-radius:50%;background:var(--spruce);color:#fff;display:grid;place-items:center;font:800 2.4rem var(--display);letter-spacing:-.03em}
+
+footer{padding:40px 0 56px;border-top:1px solid var(--line);font-size:.95rem;color:var(--slate)}
+footer p{max-width:46em;margin:0 0 10px}
+
+@media (max-width:860px){
+  .hero{grid-template-columns:1fr;gap:40px;padding:32px 0 64px}
+  .rules,.evidence{grid-template-columns:1fr}
+  .top nav{display:none}
+  .about{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){.ticket{animation:none}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="#">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 24 L12 15 L18 19 L28 7" fill="none" stroke="#1E4A3D" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="28" cy="7" r="3" fill="#B9852B"/></svg>
+      Maple Momentum
+    </a>
+    <nav aria-label="Sections">
+      <a href="#performance">Performance</a><a href="#rules">How it works</a><a href="#letters">Letters</a><a href="#about">About</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div>
+        <h1>A rules-based fund that explains every trade.</h1>
+        <p class="lede">Maple Momentum is a C$500,000 paper portfolio of TSX 60 stocks. Written rules choose what to buy and sell, real closing prices set every fill, and each trade is published with the reason it happened.</p>
+        <div class="actions">
+          <a class="btn primary" href="dashboard.html">See the live dashboard</a>
+          <a class="btn ghost" href="#rules">Read the rules</a>
+        </div>
+      </div>
+      <article class="ticket" aria-label="Most recent trade" id="ticket">
+        <div class="row"><span id="t-date">Trade record</span><span id="t-rule">Monthly rebalance</span></div>
+        <div class="side" id="t-side">BUY</div>
+        <div class="what" id="t-what">RY.TO at 6.5% of the fund</div>
+        <dl id="t-facts">
+          <dt>Momentum, 12 months less 1</dt><dd>+24.1%</dd>
+          <dt>Rank among eligible stocks</dt><dd>4 of 38</dd>
+          <dt>Above 200-day average</dt><dd>Yes</dd>
+        </dl>
+        <p class="why" id="t-why">Bought because it ranked fourth of the 38 TSX 60 stocks trading above their 200-day average on risk-adjusted momentum, filling an open slot.</p>
+        <div class="stamp" id="t-stamp">Illustrative example. Real trades appear here from January 2027.</div>
+      </article>
+    </div>
+
+    <section id="performance" aria-labelledby="perf-h">
+      <h2 id="perf-h">Performance against the TSX 60</h2>
+      <p class="intro">The fund is measured against XIU, the iShares S&amp;P/TSX 60 ETF, plus an equal-weight version of the index and FCCM, a live Canadian momentum ETF.</p>
+      <div id="perf"></div>
+    </section>
+
+    <section id="rules" aria-labelledby="rules-h">
+      <h2 id="rules-h">How the fund decides</h2>
+      <p class="intro">On the first trading day of each month the fund runs the same six steps. Between rebalances it only checks risk limits. The rules are frozen before launch and any change is logged with its date and reason.</p>
+      <ol class="rules">
+        <li><h3>Start with the TSX 60</h3><p>Only current index members are eligible: large, liquid Canadian companies.</p></li>
+        <li><h3>Score risk-adjusted momentum</h3><p>Each stock's return from 12 months ago to 1 month ago, divided by its volatility. Steady winners rank above erratic ones.</p></li>
+        <li><h3>Require an uptrend</h3><p>A stock must close above its 200-day moving average. If too few qualify, the empty slots stay in cash.</p></li>
+        <li><h3>Hold the top 15, with a buffer</h3><p>New positions come only from the top 15. A holding stays until it falls below 22nd, which cuts needless trading.</p></li>
+        <li><h3>Cap the concentration</h3><p>About 6.5% per stock, at most 30% in any sector, and at least 2% in cash.</p></li>
+        <li><h3>Explain the trade</h3><p>Every trade is saved with the numbers behind it. AI turns those facts into a plain-English reason, and never chooses the trade.</p></li>
+      </ol>
+    </section>
+
+    <section id="evidence" aria-labelledby="ev-h">
+      <h2 id="ev-h">What the research says</h2>
+      <p class="intro">Before writing the rules I studied how momentum has actually done in Canada. The short version: it works, but the edge is thin and arrives in bursts.</p>
+      <div class="evidence">
+        <div><div class="big">+0.8</div><p>Points a year by which MSCI's Canada momentum index beat its parent over the ten live years to October 2026 (<a href="https://www.msci.com/documents/10199/d3562e21-db3c-4900-84f4-fdb63c90be54">MSCI factsheet</a>).</p></div>
+        <div><div class="big">−12</div><p>Points it trailed the market by in 2016, with a similar gap in 2021, when beaten-down sectors rebounded sharply.</p></div>
+        <div><div class="big">16 yrs</div><p>Roughly how long a record must run to prove skill at an information ratio of 0.5. This fund is judged on whether it follows its process, not on a lucky year.</p></div>
+      </div>
+    </section>
+
+    <section id="letters" aria-labelledby="let-h">
+      <h2 id="let-h">Monthly letters</h2>
+      <p class="intro">Each letter covers returns against the benchmarks, where the result came from, every trade with its reason, and my own commentary.</p>
+      <ul class="letters" id="letter-list"></ul>
+    </section>
+
+    <section id="about" aria-labelledby="about-h">
+      <div class="about">
+        <div class="mono" aria-hidden="true">KS</div>
+        <div class="prose">
+          <h2 id="about-h">About the manager</h2>
+          <p>I'm Kishan Sureshkumar, a BBA student in Co-op Management and International Business at the University of Toronto Scarborough, graduating in 2029. I built Maple Momentum to learn how a systematic fund is run end to end: writing a mandate, testing rules against research, managing risk, and reporting honestly when results disappoint.</p>
+          <p>The code, the full mandate, and every trade are public. I'd be glad to walk through any of it.</p>
+          <p><a href="https://www.linkedin.com/in/kishan-sureshkumar-b0a132374">Connect with me on LinkedIn</a></p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>Maple Momentum is a paper portfolio built for learning. No real money is invested, no outside money is accepted, and nothing on this site is investment advice. Trades are simulated at real daily closing prices from Yahoo Finance, with trading costs included.</p>
+    <p>Not affiliated with any bank, asset manager, or index provider.</p>
+  </footer>
+</div>
+
+<script>
+const fmtPct = (x, d = 1) => (x >= 0 ? "+" : "−") + Math.abs(x * 100).toFixed(d) + "%";
+const fmtMoney = x => "C$" + Math.round(x).toLocaleString("en-CA");
+
+function chart(rows) {
+  const W = 960, H = 300, P = 40;
+  const keys = [["nav", "#1E4A3D", 2.6], ["xiu", "#9AA8AE", 1.8], ["ew", "#B9852B", 1.6]].filter(k => rows[0][k[0]] != null);
+  const base = Object.fromEntries(keys.map(([k]) => [k, rows.find(r => r[k] != null)[k]]));
+  const series = keys.map(([k, c, w]) => ({ c, w, pts: rows.map((r, i) => r[k] == null ? null : [i, r[k] / base[k] * 100]) }));
+  const ys = series.flatMap(s => s.pts.filter(Boolean).map(p => p[1]));
+  const lo = Math.min(...ys), hi = Math.max(...ys), span = (hi - lo) || 1, n = Math.max(rows.length - 1, 1);
+  const X = i => P + i * (W - 2 * P) / n, Y = v => H - P - (v - lo) * (H - 2 * P) / span;
+  let g = "";
+  for (let t = 0; t <= 4; t++) { const v = lo + span * t / 4;
+    g += `<line x1="${P}" x2="${W - P}" y1="${Y(v)}" y2="${Y(v)}" stroke="#E3E9E6"/><text x="${P - 8}" y="${Y(v) + 4}" text-anchor="end" font-size="12" fill="#5A6A70" font-family="Bricolage Grotesque">${v.toFixed(0)}</text>`; }
+  const lines = series.map(s => `<polyline fill="none" stroke="${s.c}" stroke-width="${s.w}" stroke-linejoin="round" points="${s.pts.filter(Boolean).map(p => X(p[0]).toFixed(1) + "," + Y(p[1]).toFixed(1)).join(" ")}"/>`).reverse().join("");
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Growth of 100: fund versus benchmarks">${g}${lines}
+    <text x="${P}" y="${H - 10}" font-size="12" fill="#5A6A70" font-family="Bricolage Grotesque">${rows[0].date}</text>
+    <text x="${W - P}" y="${H - 10}" text-anchor="end" font-size="12" fill="#5A6A70" font-family="Bricolage Grotesque">${rows[rows.length - 1].date}</text></svg>`;
+}
+
+function renderPerf(s) {
+  const el = document.getElementById("perf");
+  if (!s || !s.live) {
+    el.innerHTML = `<div class="prelaunch"><p><strong>No track record yet.</strong> The fund goes live in January 2027. Until then this space stays empty on purpose: a backtest is a hypothesis, not a result.</p></div>`;
+    return;
+  }
+  el.innerHTML = `<div class="perf-figs">
+      <div class="fig"><div class="v">${fmtMoney(s.nav)}</div><div class="k">Net asset value</div></div>
+      <div class="fig"><div class="v">${fmtPct(s.fund_return)}</div><div class="k">Fund since ${s.inception}</div></div>
+      <div class="fig"><div class="v">${fmtPct(s.xiu_return)}</div><div class="k">XIU over the same period</div></div>
+      <div class="fig"><div class="v">${fmtPct(s.max_drawdown)}</div><div class="k">Largest drop from a peak</div></div>
+    </div>
+    <div class="chart">${chart(s.series)}
+      <div class="legend"><span><i style="background:#1E4A3D"></i>Fund</span><span><i style="background:#9AA8AE"></i>XIU</span><span><i style="background:#B9852B"></i>Equal-weight TSX 60</span></div>
+    </div>
+    <p class="intro" style="margin-top:16px">Updated ${s.asof}. Growth of 100 since inception, after trading costs.</p>`;
+}
+
+function renderTicket(t) {
+  if (!t) return;
+  const sell = t.side === "SELL";
+  document.getElementById("t-date").textContent = t.date;
+  document.getElementById("t-rule").textContent = t.rule_label;
+  const side = document.getElementById("t-side");
+  side.textContent = t.side; side.classList.toggle("sell", sell);
+  document.getElementById("t-what").textContent = `${t.shares.toLocaleString("en-CA")} ${t.ticker} at $${t.price.toFixed(2)}`;
+  document.getElementById("t-facts").innerHTML = t.facts.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+  document.getElementById("t-why").textContent = t.rationale;
+  document.getElementById("t-stamp").textContent = t.label;
+}
+
+function renderLetters(list) {
+  const ul = document.getElementById("letter-list");
+  if (!list || !list.length) {
+    ul.outerHTML = `<div class="prelaunch"><p>The first letter, covering January 2027, will be published in the first week of February.</p></div>`;
+    return;
+  }
+  ul.innerHTML = list.map(l => `<li><a href="${l.href}">${l.title}<span>${l.summary}</span></a></li>`).join("");
+}
+
+fetch("site.json", { cache: "no-store" })
+  .then(r => r.ok ? r.json() : null)
+  .catch(() => null)
+  .then(s => { renderPerf(s); renderTicket(s && s.latest_trade); renderLetters(s && s.letters); });
+</script>
+</body>
+</html>

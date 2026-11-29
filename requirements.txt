@@ -1,0 +1,6 @@
+pandas>=2.0
+numpy>=1.24
+yfinance>=0.2.40
+anthropic>=0.40
+markdown>=3.5
+pytest>=8.0
