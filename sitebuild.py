@@ -174,4 +174,6 @@ def build(db_path: str = config.DB_PATH) -> str:
                 "track record starts on January 4, 2027.</p>")))
     with open(os.path.join(DOCS, "site.json"), "w") as fh:
         json.dump(data, fh)
+    import hqbuild
+    hqbuild.build()
     return os.path.join(DOCS, "index.html")

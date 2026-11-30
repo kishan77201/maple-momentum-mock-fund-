@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1E4A3D">
+<title>Maple Momentum HQ</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Maple HQ">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<style>
+:root{--spruce:#1E4A3D;--ink:#15202E;--frost:#EDF1EF;--paper:#fff;--sap:#B9852B;--slate:#5A6A70;--line:#D6DEDA;--soft:#DCE7E2;--bad:#8A3B2E;
+  --display:"Bricolage Grotesque",system-ui,sans-serif;--body:"Source Serif 4",Georgia,serif}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+body{margin:0;background:var(--frost);color:var(--ink);font:400 1.02rem/1.6 var(--body);-webkit-font-smoothing:antialiased}
+a{color:var(--spruce);text-underline-offset:.18em}
+a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--sap);outline-offset:3px;border-radius:4px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+h1,h2,h3,.disp{font-family:var(--display);letter-spacing:-.02em}
+
+/* lock screen */
+.lock{min-height:100vh;display:grid;place-items:center;padding:24px}
+.lock form{background:var(--paper);border-radius:10px;padding:32px 28px;max-width:400px;width:100%;box-shadow:0 24px 48px -28px rgba(21,32,46,.45)}
+.mark{display:flex;align-items:center;gap:10px;font:800 1.1rem var(--display);margin-bottom:18px}
+.mark svg{width:28px;height:28px}
+.lock h1{font-size:1.7rem;line-height:1.15;margin:0 0 8px}
+.lock p{color:var(--slate);margin:0 0 20px;font-size:.98rem}
+.lock label{display:block;font:600 .9rem var(--display);margin-bottom:6px}
+.lock input[type=password]{width:100%;font:1.05rem var(--display);padding:12px 14px;border:1.5px solid var(--line);border-radius:8px;background:var(--frost)}
+.remember{display:flex;gap:8px;align-items:center;font:500 .9rem var(--display);color:var(--slate);margin:12px 0 18px}
+.btn{font:600 1rem var(--display);padding:12px 20px;border-radius:8px;border:2px solid var(--spruce);background:var(--spruce);color:#fff;cursor:pointer;width:100%}
+.btn.ghost{background:transparent;color:var(--spruce);width:auto;padding:8px 14px;font-size:.9rem}
+.err{color:var(--bad);font:500 .9rem var(--display);min-height:1.4em;margin:10px 0 0}
+
+/* app */
+header.top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:20px 0;flex-wrap:wrap}
+.who{font:500 .9rem var(--display);color:var(--slate)}
+.hero{padding:8px 0 28px}
+.hero h1{font-size:clamp(2rem,4.6vw,3rem);line-height:1.05;margin:0 0 10px;max-width:22ch}
+.hero p{color:#2C3A44;max-width:60ch;margin:0 0 16px}
+.links{display:flex;flex-wrap:wrap;gap:10px}
+.links a{font:600 .92rem var(--display);text-decoration:none;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:8px 14px}
+.links a:hover{border-color:var(--spruce)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:8px 0 8px}
+.fig{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+.fig .v{font:800 1.55rem/1.1 var(--display);letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fig .k{font:500 .85rem var(--display);color:var(--slate);margin-top:4px}
+section{padding:28px 0;border-top:1px solid var(--line)}
+section h2{font-size:1.5rem;margin:0 0 6px}
+.sub{color:var(--slate);font-size:.95rem;margin:0 0 18px;max-width:70ch}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:32px}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:18px}
+table{width:100%;border-collapse:collapse;font:400 .92rem/1.45 var(--display)}
+th,td{text-align:left;padding:9px 10px 9px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--slate);font-weight:500}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+.muted{color:var(--slate)}
+.tl{list-style:none;margin:0;padding:0}
+.tl li{display:grid;grid-template-columns:120px 1fr;gap:12px;padding:8px 0 8px 16px;border-left:2px solid var(--line);position:relative;font-family:var(--display);font-size:.95rem}
+.tl li::before{content:"";position:absolute;left:-7px;top:13px;width:12px;height:12px;border-radius:50%;background:var(--paper);border:2px solid var(--slate)}
+.tl li.Done{color:var(--slate)} .tl li.Done::before{background:var(--slate)}
+.tl li.Next{font-weight:600} .tl li.Next::before{background:var(--sap);border-color:var(--sap)}
+.tl .d{color:var(--slate);font-variant-numeric:tabular-nums;font-weight:400}
+.bars{display:flex;flex-direction:column;gap:12px}
+.bar .lab{font:500 .9rem var(--display);margin-bottom:4px}
+.bar.cur .lab{font-weight:700}
+.bar .row{display:flex;align-items:center;gap:10px}
+.bar .track{flex:1;background:var(--soft);border-radius:4px;height:14px;overflow:hidden}
+.bar .fill{height:100%;background:#9AA8AE;border-radius:4px}
+.bar.cur .fill{background:var(--spruce)} .bar.lo .fill{background:var(--sap)}
+.bar .val{font:500 .85rem var(--display);font-variant-numeric:tabular-nums;white-space:nowrap;min-width:150px;color:var(--slate)}
+.owner-only[hidden]{display:none}
+.tasks{list-style:none;margin:0;padding:0}
+.tasks li{display:grid;grid-template-columns:auto 1fr auto;gap:2px 12px;padding:10px 0;border-bottom:1px solid var(--line);font-family:var(--display)}
+.tasks li .why{grid-column:2/4;color:var(--slate);font:400 .9rem var(--body)}
+.tasks li .due{color:var(--slate);font-size:.85rem;white-space:nowrap}
+.tasks li.done .t{text-decoration:line-through;color:var(--slate)}
+.tasks input{width:18px;height:18px;margin-top:3px;accent-color:var(--spruce)}
+details.report{background:var(--paper);border:1px solid var(--line);border-radius:8px;margin-bottom:12px}
+details.report summary{cursor:pointer;padding:14px 18px;font:600 1.05rem var(--display)}
+details.report .body{padding:0 18px 18px;max-width:78ch}
+details.report .body table{font-size:.85rem}
+details.report .body h1{font-size:1.5rem} details.report .body h2{font-size:1.2rem;margin-top:1.6em}
+.trade{background:var(--paper);border-radius:8px;border:1px solid var(--line);padding:16px 18px}
+.trade .s{font:800 1.4rem var(--display);color:var(--spruce)} .trade .s.neg{color:var(--bad)}
+.trade p{margin:6px 0 0;color:#2C3A44}
+footer{padding:28px 0 48px;color:var(--slate);font-size:.9rem;border-top:1px solid var(--line)}
+@media (max-width:760px){.grid2{grid-template-columns:1fr}.tl li{grid-template-columns:96px 1fr}.bar .val{min-width:120px}}
+</style>
+</head>
+<body>
+
+<div class="lock" id="lock">
+  <form id="unlock" autocomplete="on">
+    <div class="mark"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 24 L12 15 L18 19 L28 7" fill="none" stroke="#1E4A3D" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="28" cy="7" r="3" fill="#B9852B"/></svg>Maple Momentum</div>
+    <h1>HQ is private</h1>
+    <p>Enter the password Kishan shared with you to see the fund's progress.</p>
+    <input type="text" name="username" value="maple-hq" autocomplete="username" hidden>
+    <label for="pw">Password</label>
+    <input type="password" id="pw" autocomplete="current-password" required>
+    <label class="remember"><input type="checkbox" id="remember"> Remember on this device</label>
+    <button class="btn" type="submit">Open HQ</button>
+    <p class="err" id="err" role="alert"></p>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <div class="wrap">
+    <header class="top">
+      <div class="mark"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 24 L12 15 L18 19 L28 7" fill="none" stroke="#1E4A3D" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="28" cy="7" r="3" fill="#B9852B"/></svg>Maple Momentum HQ</div>
+      <div><span class="who" id="who"></span> <button class="btn ghost" id="lockbtn" type="button">Lock</button></div>
+    </header>
+
+    <div class="hero">
+      <h1 id="headline">Fund progress</h1>
+      <p id="lede"></p>
+      <div class="links">
+        <a href="index.html">Fund website</a>
+        <a href="dashboard.html">Live dashboard</a>
+        <a href="index.html#letters">Monthly letters</a>
+        <a href="https://github.com/kishan77201/maple-momentum-mock-fund-">Code on GitHub</a>
+      </div>
+    </div>
+
+    <section aria-labelledby="h-status">
+      <h2 id="h-status">Where the fund stands</h2>
+      <p class="sub" id="status-sub"></p>
+      <div class="figs" id="figs"></div>
+      <div id="latest"></div>
+    </section>
+
+    <section class="owner-only" hidden aria-labelledby="h-todo">
+      <h2 id="h-todo">Open items</h2>
+      <p class="sub">Only you see this. Ticks are saved on this device.</p>
+      <ul class="tasks" id="tasks"></ul>
+    </section>
+
+    <div class="grid2">
+      <section aria-labelledby="h-time">
+        <h2 id="h-time">Milestones</h2>
+        <p class="sub">From the first line of code to the official track record.</p>
+        <ol class="tl" id="milestones"></ol>
+      </section>
+      <section class="owner-only" hidden aria-labelledby="h-career-time">
+        <h2 id="h-career-time">Career dates</h2>
+        <p class="sub">From the co-op research report. Check estimated dates on each employer's site.</p>
+        <ol class="tl" id="career-time"></ol>
+      </section>
+    </div>
+
+    <section aria-labelledby="h-ev">
+      <h2 id="h-ev">How the rules were chosen</h2>
+      <p class="sub">Each version of the rules, simulated on real prices from January 2021. The backtest mostly uses today's TSX 60 list, which flatters longs and penalizes shorts, so the versions are compared with each other, not with the market.</p>
+      <div class="bars" id="bars" role="img" aria-label="Sharpe ratio by version of the rules"></div>
+      <div class="scroll" style="margin-top:18px"><table id="cmp"><thead><tr><th>Version</th><th class="n">Return / yr</th><th class="n">Sharpe</th><th class="n">Worst drop</th><th class="n">Beta</th><th class="n">Avg net</th></tr></thead><tbody></tbody></table></div>
+    </section>
+
+    <section aria-labelledby="h-rules">
+      <h2 id="h-rules">The rules</h2>
+      <p class="sub">What the code does on its own, every trading day.</p>
+      <div class="scroll"><table id="rules"><thead><tr><th>Rule</th><th>Setting</th><th>Checked</th></tr></thead><tbody></tbody></table></div>
+    </section>
+
+    <div class="grid2">
+      <section aria-labelledby="h-lib">
+        <h2 id="h-lib">Research and records</h2>
+        <div class="scroll"><table id="library"><thead><tr><th>Item</th><th>What</th><th>Updated</th></tr></thead><tbody></tbody></table></div>
+      </section>
+      <section aria-labelledby="h-auto">
+        <h2 id="h-auto">What runs on its own</h2>
+        <div class="scroll"><table id="autos"><thead><tr><th>Job</th><th>When</th><th>What it does</th></tr></thead><tbody></tbody></table></div>
+      </section>
+    </div>
+
+    <section class="owner-only" hidden aria-labelledby="h-plan">
+      <h2 id="h-plan">Career plan</h2>
+      <p class="sub">Top actions from the co-op research report, in priority order.</p>
+      <div class="scroll"><table id="plan"><thead><tr><th class="n">#</th><th>Action</th><th>Done when</th></tr></thead><tbody></tbody></table></div>
+    </section>
+
+    <section class="owner-only" hidden aria-labelledby="h-rep">
+      <h2 id="h-rep">Research reports</h2>
+      <p class="sub">The full reports behind the fund and the career plan.</p>
+      <div id="reports"></div>
+    </section>
+
+    <footer>
+      <p>Maple Momentum is a paper hedge fund built for learning. No real money is invested and nothing here is investment advice. Fund figures update after every weekday close; this page was built <span id="built"></span>.</p>
+    </footer>
+  </div>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const pct = (x, d = 1) => x == null ? '—' : (x >= 0 ? '+' : '−') + Math.abs(x * 100).toFixed(d) + '%';
+const plainPct = (x, d = 0) => x == null ? '—' : (x * 100).toFixed(d) + '%';
+const money = (x) => 'C$' + Math.round(x).toLocaleString('en-CA');
+const fmtDate = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }); };
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const KEY = 'maple-hq-pw';
+
+async function decrypt(file, password) {
+  const r = await fetch(file, { cache: 'no-store' });
+  if (!r.ok) return null;
+  const box = await r.json();
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(box.salt), iterations: box.iter, hash: 'SHA-256' },
+    base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  try {
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(box.iv) }, key, b64(box.ct));
+    return JSON.parse(new TextDecoder().decode(plain));
+  } catch { return null; }
+}
+
+async function tryUnlock(pw) {
+  const owner = await decrypt('hq-owner.json', pw);
+  if (owner) return { role: 'owner', priv: owner };
+  const viewer = await decrypt('hq-viewer.json', pw);
+  if (viewer) return { role: 'viewer', priv: viewer };
+  return null;
+}
+
+$('#unlock').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('#err').textContent = 'Checking…';
+  const pw = $('#pw').value;
+  const res = await tryUnlock(pw);
+  if (!res) { $('#err').textContent = "That password didn't work. Check it and try again."; return; }
+  try { if ($('#remember').checked) localStorage.setItem(KEY, pw); } catch {}
+  open(res);
+});
+$('#lockbtn').addEventListener('click', () => { try { localStorage.removeItem(KEY); } catch {} location.reload(); });
+
+async function open({ role, priv }) {
+  $('#err').textContent = '';
+  $('#lock').hidden = true;
+  $('#app').hidden = false;
+  $('#who').textContent = role === 'owner' ? 'Signed in as owner' : 'Guest view';
+  document.querySelectorAll('.owner-only').forEach((s) => { s.hidden = role !== 'owner'; });
+  const [hq, site] = await Promise.all(['hq.json', 'site.json'].map((f) => fetch(f, { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).catch(() => null)));
+  if (hq) renderPublic(hq, site);
+  if (role === 'owner') renderOwner(priv);
+}
+
+function renderPublic(hq, site) {
+  const f = hq.fund;
+  const phase = site && site.phase ? site.phase : 'prelaunch';
+  const next = hq.milestones.find((m) => m.status === 'Next');
+  $('#built').textContent = fmtDate(hq.built);
+  $('#headline').textContent = phase === 'live' ? 'The fund is live' : phase === 'beta' ? 'The fund is in its beta month' : 'The fund is getting ready to launch';
+  $('#lede').textContent = `${f.name} is a C$${Math.round(f.capital / 1000)}K paper hedge fund on the TSX 60: long the strongest stocks, short the weakest, every trade explained.` +
+    (next ? ` Next: ${next.label.toLowerCase()} (${fmtDate(next.date)}).` : '');
+  const figs = $('#figs');
+  const add = (v, k) => { const d = el('div', 'fig'); d.append(el('div', 'v', v), el('div', 'k', k)); figs.append(d); };
+  figs.replaceChildren();
+  if (site && (phase === 'beta' || phase === 'live')) {
+    $('#status-sub').textContent = `${phase === 'beta' ? 'Beta' : 'Live'} results since ${site.inception}, updated ${site.asof}.`;
+    add(money(site.nav), 'Net asset value');
+    add(pct(site.fund_return), 'Fund return');
+    add(pct(site.xiu_return), 'XIU, same period');
+    add(pct(site.exposure.net, 0), `Net exposure (${plainPct(site.exposure.long)} long, ${plainPct(site.exposure.short + site.exposure.hedge)} short)`);
+    add(pct(site.max_drawdown), 'Largest drop from a peak');
+    const t = site.latest_trade;
+    if (t) {
+      const box = el('div', 'trade');
+      box.append(el('div', 'muted', `Latest trade · ${t.date} · ${t.rule_label}`));
+      box.append(el('div', 's' + (t.side === 'SHORT' || t.side === 'SELL' ? ' neg' : ''), `${t.side} ${t.shares.toLocaleString('en-CA')} ${t.ticker}`));
+      box.append(el('p', '', t.rationale));
+      $('#latest').replaceChildren(box);
+    }
+  } else {
+    $('#status-sub').textContent = `No track record yet: the beta starts ${fmtDate(f.beta_start)} and the official record ${fmtDate(f.live_start)}.`;
+    add(money(f.capital), 'Starting capital (paper)');
+    add(fmtDate(f.beta_start), 'Beta starts');
+    add(fmtDate(f.live_start), 'Official record starts');
+    add(`${plainPct(f.long_target)} / ${plainPct(f.short_target)}`, 'Target long / short');
+    if (f.net_max != null) add(plainPct(f.net_max), 'Net exposure limit');
+  }
+  const tl = $('#milestones');
+  tl.replaceChildren(...hq.milestones.map((m) => { const li = el('li', m.status); li.append(el('span', 'd', fmtDate(m.date)), el('span', '', m.label)); return li; }));
+  const rows = hq.comparison.filter((r) => r.sharpe != null).sort((a, b) => b.sharpe - a.sharpe);
+  const max = Math.max(...rows.map((r) => r.sharpe), 0.01);
+  $('#bars').replaceChildren(...rows.map((r) => {
+    const d = el('div', 'bar' + (r.current ? ' cur' : '') + (/^long-only/i.test(r.variant) ? ' lo' : ''));
+    d.append(el('div', 'lab', r.variant + (r.current ? ' (current design)' : '')));
+    const row = el('div', 'row'), track = el('div', 'track'), fill = el('div', 'fill');
+    fill.style.width = Math.max(2, r.sharpe / max * 100) + '%';
+    track.append(fill);
+    row.append(track, el('span', 'val', `Sharpe ${r.sharpe.toFixed(2)} · ${pct(r.ann_return)} a yr`));
+    d.append(row);
+    return d;
+  }));
+  fillTable('#cmp', hq.comparison, [['variant'], ['ann_return', pct, 'n'], ['sharpe', (v) => v == null ? '—' : v.toFixed(2), 'n'], ['max_drawdown', pct, 'n'], ['beta', (v) => v == null ? '—' : v.toFixed(2), 'n'], ['avg_net', (v) => plainPct(v), 'n']]);
+  fillTable('#rules', hq.rules, [['rule'], ['setting'], ['when', null, 'muted']]);
+  fillTable('#library', hq.library, [['name'], ['kind', null, 'muted'], ['cadence', null, 'muted']]);
+  fillTable('#autos', hq.automations, [['name'], ['schedule', null, 'muted'], ['does', null, 'muted']]);
+}
+
+function fillTable(sel, rows, cols) {
+  $(sel + ' tbody').replaceChildren(...rows.map((r) => {
+    const tr = el('tr');
+    cols.forEach(([k, fmt, cls]) => {
+      const td = el('td', cls || '');
+      if (k === 'name' && r.link) {
+        const a = el('a', '', r[k]);
+        a.href = /^https?:\/\//.test(r.link) ? r.link : r.link.replace(/^\/+/, '');
+        if (/^https?:/.test(r.link)) { a.target = '_blank'; a.rel = 'noopener'; }
+        td.append(a);
+      } else td.textContent = fmt ? fmt(r[k]) : (r[k] ?? '—');
+      tr.append(td);
+    });
+    return tr;
+  }));
+}
+
+function renderOwner(p) {
+  let ticks = {};
+  try { ticks = JSON.parse(localStorage.getItem('maple-hq-ticks') || '{}'); } catch {}
+  const items = p.open_items.slice().sort((a, b) => (!!ticks[a.id] - !!ticks[b.id]) || (a.due || '9999').localeCompare(b.due || '9999'));
+  $('#tasks').replaceChildren(...items.map((r) => {
+    const li = el('li', ticks[r.id] ? 'done' : '');
+    const box = el('input'); box.type = 'checkbox'; box.checked = !!ticks[r.id]; box.setAttribute('aria-label', 'Done: ' + r.item);
+    box.addEventListener('change', () => { ticks[r.id] = box.checked; li.className = box.checked ? 'done' : ''; try { localStorage.setItem('maple-hq-ticks', JSON.stringify(ticks)); } catch {} });
+    li.append(box, el('span', 't', r.item), el('span', 'due', r.due_label || ''), el('p', 'why', r.why || ''));
+    return li;
+  }));
+  $('#career-time').replaceChildren(...p.career_timeline.map((m) => { const li = el('li', 'Planned'); li.append(el('span', 'd', m.when), el('span', '', m.milestone)); return li; }));
+  fillTable('#plan', p.career_plan, [['priority', null, 'n'], ['action'], ['done_when', null, 'muted']]);
+  $('#reports').replaceChildren(...p.reports.map((r) => {
+    const d = el('details', 'report'); d.append(el('summary', '', r.title));
+    const body = el('div', 'body'); body.innerHTML = r.html;           // our own encrypted content
+    body.querySelectorAll('a').forEach((a) => { a.target = '_blank'; a.rel = 'noopener'; });
+    d.append(body);
+    return d;
+  }));
+}
+
+(async () => {
+  let saved = null;
+  try { saved = localStorage.getItem(KEY); } catch {}
+  if (saved) { const res = await tryUnlock(saved); if (res) { open(res); return; } }
+  $('#pw').focus();
+})();
+</script>
+</body>
+</html>

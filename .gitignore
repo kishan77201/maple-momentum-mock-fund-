@@ -6,3 +6,5 @@ reports/
 *.png
 .env
 .pytest_cache/
+private/
+*.pw

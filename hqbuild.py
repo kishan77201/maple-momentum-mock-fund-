@@ -1,0 +1,165 @@
+"""Builds docs/hq.json (data for the HQ page), the HQ page itself, and the files
+that let a phone install the site as an app (manifest + icons).
+
+Everything comes from the code and research files, so the HQ never drifts from
+the fund: rules from config.py, the comparison from research/rule_comparison.md.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+import re
+import shutil
+
+import config
+
+DOCS = "docs"
+
+LIBRARY = [
+    ("Fund website", "Public site", "Every weekday", "index.html"),
+    ("Fund dashboard", "Positions, exposure, trades", "Every weekday", "dashboard.html"),
+    ("Monthly letters", "Fund letters", "First week of each month", "index.html#letters"),
+    ("Code and data", "GitHub repository", "Every change", "https://github.com/kishan77201/maple-momentum-mock-fund-"),
+    ("Rule comparison on real prices", "Research", "Reruns when the rules change",
+     "https://github.com/kishan77201/maple-momentum-mock-fund-/blob/main/research/rule_comparison.md"),
+    ("Weekly research notes", "Market briefing and emerging themes", "Saturdays", ""),
+]
+
+AUTOMATIONS = [
+    ("Daily fund run", "Weekdays, 5:30 pm Toronto", "Runs the tests, trades at the close, writes letters, rebuilds this site"),
+    ("Rule comparison", "Whenever the rules change", "Backtests every version of the rules on real prices"),
+    ("Weekly research note", "Saturdays, 7:32 am Toronto", "Fund review, market news, opportunities and threats, emerging themes, week ahead"),
+]
+
+MILESTONES = [  # (date, label)
+    ("2026-11-29", "Website and code go live on GitHub"),
+    ("2026-11-29", "Real-price test; long trailing stop dropped"),
+    ("2026-11-30", "Switch to the long/short design"),
+    (config.BETA_START, "Beta starts after the close"),
+    ("2026-12-05", "First weekly research note"),
+    (config.LIVE_START, "Official track record starts; December beta letter published"),
+    ("2027-02-01", "First official monthly letter (January)"),
+]
+
+
+def _pct(x: float) -> str:
+    return f"{x:.0%}"
+
+
+def rules() -> list[dict]:
+    r = [
+        ("Score", "12-1 month momentum ÷ 1-year volatility", "Monthly"),
+        ("Long book", f"Top {config.N_HOLDINGS} above their {config.TREND_MA}-day average, about "
+                      f"{config.target_weight():.1%} each; hold until past #{config.BUFFER_RANK}", "Monthly"),
+    ]
+    if config.long_short():
+        r += [
+            ("Short book", f"{config.N_SHORTS} weakest below their {config.TREND_MA}-day average, "
+                           f"{config.short_weight():.0%} each; cover past #{config.SHORT_BUFFER_RANK}", "Monthly"),
+            ("Net exposure", f"At or below {_pct(config.NET_MAX)}" +
+             (", using an XIU hedge" if config.USE_INDEX_HEDGE else ""), "Monthly"),
+        ]
+    r += [("Sector caps", f"{_pct(config.SECTOR_CAP)} per sector" + (", each side" if config.long_short() else ""), "Monthly")]
+    if config.USE_VOL_TARGET:
+        r.append(("Volatility target", f"Scale the book down above {_pct(config.TARGET_VOL)} a year", "Monthly"))
+    if config.long_short():
+        r.append(("Squeeze stop", f"Cover a short {_pct(config.SHORT_STOP)} above its low since shorting", "Daily"))
+        r.append(("Size limits", f"Shorts above {_pct(config.SHORT_TRIM)} or longs above {_pct(config.TRIM_TRIGGER)} are cut back", "Daily"))
+    else:
+        r.append(("Size limit", f"Longs above {_pct(config.TRIM_TRIGGER)} are cut back", "Daily"))
+    if config.USE_TRAILING_STOP:
+        r.append(("Trailing stop", f"Sell a long {_pct(config.TRAILING_STOP)} below its peak", "Daily"))
+    r.append(("Costs", f"{config.COST_BPS:g} bps per trade" +
+              (f"; {_pct(config.BORROW_COST)} a year borrow on shorts" if config.long_short() else ""), "Every trade"))
+    r.append(("Rule changes", "Only between months, backtested and logged", "Governance"))
+    return [{"rule": a, "setting": b, "when": c} for a, b, c in r]
+
+
+def comparison(path: str = os.path.join("research", "rule_comparison.md")) -> list[dict]:
+    """Parse the Markdown table that the research job writes."""
+    if not os.path.exists(path):
+        return []
+    lines = [l.strip() for l in open(path) if l.strip().startswith("|")]
+    if len(lines) < 3:
+        return []
+    cells = lambda l: [c.strip() for c in l.strip("|").split("|")]
+    head = cells(lines[0])
+    rows = []
+    for l in lines[2:]:
+        c = cells(l)
+        if len(c) != len(head):
+            continue
+        row = dict(zip(head, c))
+
+        def num(k):
+            v = row.get(k, "").replace("%", "").replace("C$", "").replace(",", "")
+            try:
+                return float(v) / (100 if "%" in row.get(k, "") else 1)
+            except ValueError:
+                return None
+        rows.append({"variant": row.get("Variant", ""), "ann_return": num("Ann. return"), "sharpe": num("Sharpe"),
+                     "max_drawdown": num("Max drawdown"), "beta": num("Beta to XIU"), "avg_net": num("Avg net"),
+                     "current": row.get("Variant", "").lower().startswith("live rules")})
+    return rows
+
+
+def build(today: dt.date | None = None) -> None:
+    today = today or dt.date.today()
+    os.makedirs(DOCS, exist_ok=True)
+    here = os.path.dirname(os.path.abspath(__file__))
+    shutil.copy(os.path.join(here, "site", "hq.html"), os.path.join(DOCS, "hq.html"))
+
+    upcoming = [d for d, _ in MILESTONES if dt.date.fromisoformat(d) > today]
+    nxt = min(upcoming) if upcoming else None
+    milestones = [{"date": d, "label": lab,
+                   "status": "Done" if dt.date.fromisoformat(d) <= today else ("Next" if d == nxt else "Planned")}
+                  for d, lab in sorted(MILESTONES)]
+    data = {
+        "fund": {"name": config.FUND_NAME, "strategy": config.STRATEGY, "capital": config.START_CAPITAL,
+                 "beta_start": config.BETA_START, "live_start": config.LIVE_START,
+                 "long_target": config.INVESTED_FRACTION,
+                 "short_target": config.SHORT_BOOK if config.long_short() else 0.0,
+                 "net_max": config.NET_MAX if config.long_short() else None,
+                 "vol_target": config.TARGET_VOL if config.USE_VOL_TARGET else None},
+        "rules": rules(),
+        "comparison": comparison(),
+        "milestones": milestones,
+        "library": [{"name": a, "kind": b, "cadence": c, "link": d} for a, b, c, d in LIBRARY],
+        "automations": [{"name": a, "schedule": b, "does": c} for a, b, c in AUTOMATIONS],
+        "built": today.isoformat(),
+    }
+    with open(os.path.join(DOCS, "hq.json"), "w") as fh:
+        json.dump(data, fh, ensure_ascii=False)
+
+    # installable on a phone: web app manifest + icons
+    with open(os.path.join(DOCS, "manifest.webmanifest"), "w") as fh:
+        json.dump({"name": "Maple Momentum HQ", "short_name": "Maple HQ", "start_url": "hq.html", "scope": "./",
+                   "display": "standalone", "background_color": "#EDF1EF", "theme_color": "#1E4A3D",
+                   "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+                             {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"}]}, fh)
+    for size in (180, 192, 512):
+        _icon(os.path.join(DOCS, f"icon-{size}.png"), size)
+
+
+def _icon(path: str, size: int) -> None:
+    """Spruce square with the site's rising-line mark, drawn with Pillow if available."""
+    if os.path.exists(path):
+        return
+    try:
+        from PIL import Image, ImageDraw
+    except ImportError:
+        return
+    s = size / 32
+    img = Image.new("RGB", (size, size), "#1E4A3D")
+    d = ImageDraw.Draw(img)
+    pts = [(5 * s, 23 * s), (12 * s, 15 * s), (18 * s, 19 * s), (26 * s, 9 * s)]
+    d.line(pts, fill="#FFFFFF", width=max(2, int(2.6 * s)), joint="curve")
+    r = 2.6 * s
+    d.ellipse([26 * s - r, 9 * s - r, 26 * s + r, 9 * s + r], fill="#B9852B")
+    img.save(path)
+
+
+if __name__ == "__main__":
+    build()
+    print("Built docs/hq.html and docs/hq.json")
