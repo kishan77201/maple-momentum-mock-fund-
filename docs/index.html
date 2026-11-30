@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Maple Momentum — a rules-based paper fund on the TSX 60</title>
-<meta name="description" content="A C$500,000 paper portfolio of TSX 60 stocks run by Kishan Sureshkumar. Rules pick the stocks, and every trade comes with its reason.">
+<title>Maple Momentum — a rules-based long/short paper hedge fund on the TSX 60</title>
+<meta name="description" content="A C$500,000 long/short paper hedge fund on the TSX 60, run by Kishan Sureshkumar. Rules pick every long and short, and every trade comes with its reason.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
@@ -96,6 +96,8 @@ h2{font:800 clamp(1.8rem,3.4vw,2.5rem)/1.1 var(--display);letter-spacing:-.025em
 .about{display:grid;grid-template-columns:auto 1fr;gap:36px;align-items:start}
 .mono{width:112px;height:112px;border-radius:50%;background:var(--spruce);color:#fff;display:grid;place-items:center;font:800 2.4rem var(--display);letter-spacing:-.03em}
 
+.beta{background:var(--sap);color:#fff;font:500 1rem/1.45 var(--display);padding:10px 0}
+.beta .wrap{padding:0 24px}
 footer{padding:40px 0 56px;border-top:1px solid var(--line);font-size:.95rem;color:var(--slate)}
 footer p{max-width:46em;margin:0 0 10px}
 
@@ -104,6 +106,8 @@ footer p{max-width:46em;margin:0 0 10px}
   .rules,.evidence{grid-template-columns:1fr}
   .top nav{display:none}
   .about{grid-template-columns:1fr}
+  .perf-figs{display:grid;grid-template-columns:1fr 1fr;gap:24px 20px}
+  .fig .v{font-size:1.7rem}
 }
 @media (prefers-reduced-motion:reduce){.ticket{animation:none}html{scroll-behavior:auto}}
 </style>
@@ -123,10 +127,10 @@ footer p{max-width:46em;margin:0 0 10px}
   <main>
     <div class="hero">
       <div>
-        <h1>A rules-based fund that explains every trade.</h1>
-        <p class="lede">Maple Momentum is a C$500,000 paper portfolio of TSX 60 stocks. Written rules choose what to buy and sell, real closing prices set every fill, and each trade is published with the reason it happened.</p>
+        <h1>A long/short fund that explains every trade.</h1>
+        <p class="lede">Maple Momentum is a C$500,000 paper hedge fund on the TSX 60. It buys the strongest stocks, shorts the weakest, hedges with the index, and publishes the reason for every trade. Real closing prices set every fill.</p>
         <div class="actions">
-          <a class="btn primary" href="dashboard.html">See the live dashboard</a>
+          <a class="btn primary" href="dashboard.html" id="dash-btn">See the live dashboard</a>
           <a class="btn ghost" href="#rules">Read the rules</a>
         </div>
       </div>
@@ -145,31 +149,32 @@ footer p{max-width:46em;margin:0 0 10px}
     </div>
 
     <section id="performance" aria-labelledby="perf-h">
-      <h2 id="perf-h">Performance against the TSX 60</h2>
-      <p class="intro">The fund is measured against XIU, the iShares S&amp;P/TSX 60 ETF, plus an equal-weight version of the index and FCCM, a live Canadian momentum ETF.</p>
+      <h2 id="perf-h">Performance and exposure</h2>
+      <p class="intro">As a long/short fund, the goal is a strong return for the risk taken, with less exposure to the market. XIU, the iShares S&amp;P/TSX 60 ETF, shows what the market did over the same period.</p>
       <div id="perf"></div>
     </section>
 
     <section id="rules" aria-labelledby="rules-h">
       <h2 id="rules-h">How the fund decides</h2>
-      <p class="intro">On the first trading day of each month the fund runs the same six steps. Between rebalances it only checks risk limits. The rules are frozen at launch and any later change is logged with its date and reason.</p>
+      <p class="intro">On the first trading day of each month the fund runs the same seven steps. Between rebalances it only checks risk limits. Rules change only between months, with the date and reason logged.</p>
       <ol class="rules">
-        <li><h3>Start with the TSX 60</h3><p>Only current index members are eligible: large, liquid Canadian companies.</p></li>
-        <li><h3>Score risk-adjusted momentum</h3><p>Each stock's return from 12 months ago to 1 month ago, divided by its volatility. Steady winners rank above erratic ones.</p></li>
-        <li><h3>Require an uptrend</h3><p>A stock must close above its 200-day moving average. If too few qualify, the empty slots stay in cash.</p></li>
-        <li><h3>Hold the top 15, with a buffer</h3><p>New positions come only from the top 15. A holding stays until it falls below 22nd, which cuts needless trading.</p></li>
-        <li><h3>Cap the concentration</h3><p>About 6.5% per stock, at most 30% in any sector, and at least 2% in cash.</p></li>
+        <li><h3>Start with the TSX 60</h3><p>Only current index members: large Canadian companies that are easy to buy and to borrow for shorting.</p></li>
+        <li><h3>Score risk-adjusted momentum</h3><p>Each stock's return from 12 months ago to 1 month ago, divided by its volatility. Steady trends rank above erratic ones.</p></li>
+        <li><h3>Go long the leaders</h3><p>Buy the top 15 stocks trading above their 200-day average. Keep each until it slips below 22nd.</p></li>
+        <li><h3>Short the laggards</h3><p>Short the 14 weakest stocks trading below their 200-day average. Cover when one improves past 21st, or if it rises 20% from its low, which guards against a squeeze.</p></li>
+        <li><h3>Control net exposure</h3><p>About 100% long and 70% short. If the book is more than 50% net long, the fund shorts XIU to bring it back. No sector can take more than 30% on either side.</p></li>
+        <li><h3>Size by risk</h3><p>When the whole book has recently been more volatile than 10% a year, every position is scaled down. It is never levered up.</p></li>
         <li><h3>Explain the trade</h3><p>Every trade is saved with the numbers behind it. AI turns those facts into a plain-English reason, and never chooses the trade.</p></li>
       </ol>
     </section>
 
     <section id="evidence" aria-labelledby="ev-h">
       <h2 id="ev-h">What the research says</h2>
-      <p class="intro">Before writing the rules I studied how momentum has actually done in Canada. The short version: it works, but the edge is thin and arrives in bursts.</p>
+      <p class="intro">Before writing the rules I studied how momentum has actually done in Canada. It works, but long-only versions capture only a thin slice of it, and the short side carries most of the danger.</p>
       <div class="evidence">
-        <div><div class="big">+0.8</div><p>Points a year by which MSCI's Canada momentum index beat its parent over the ten live years to October 2026 (<a href="https://www.msci.com/documents/10199/d3562e21-db3c-4900-84f4-fdb63c90be54">MSCI factsheet</a>).</p></div>
-        <div><div class="big">−12</div><p>Points it trailed the market by in 2016, with a similar gap in 2021, when beaten-down sectors rebounded sharply.</p></div>
-        <div><div class="big">16 yrs</div><p>Roughly how long a record must run to prove skill at an information ratio of 0.5. This fund is judged on whether it follows its process, not on a lucky year.</p></div>
+        <div><div class="big">+0.8</div><p>Points a year by which MSCI's long-only Canada momentum index beat its parent over the ten live years to October 2026 (<a href="https://www.msci.com/documents/10199/d3562e21-db3c-4900-84f4-fdb63c90be54">MSCI factsheet</a>). Studies of Canadian stocks found much of the profit on the short side, which is why this fund shorts.</p></div>
+        <div><div class="big">163%</div><p>How far the weakest US stocks rallied from March to May 2009, while winners rose 8% (<a href="https://www.nber.org/papers/w20439">Daniel and Moskowitz</a>). Squeezes like that are why every short has a stop and the whole book is sized by risk.</p></div>
+        <div><div class="big">16 yrs</div><p>Roughly how long a record must run to prove skill at an information ratio of 0.5. The fund is judged on whether it follows its process, not on one lucky year.</p></div>
       </div>
     </section>
 
@@ -184,7 +189,7 @@ footer p{max-width:46em;margin:0 0 10px}
         <div class="mono" aria-hidden="true">KS</div>
         <div class="prose">
           <h2 id="about-h">About the manager</h2>
-          <p>I'm Kishan Sureshkumar, a BBA student in Co-op Management and International Business at the University of Toronto Scarborough, graduating in 2029. I built Maple Momentum to learn how a systematic fund is run end to end: writing a mandate, testing rules against research, managing risk, and reporting honestly when results disappoint.</p>
+          <p>I'm Kishan Sureshkumar, a BBA student in Co-op Management and International Business at the University of Toronto Scarborough, graduating in 2029. I built Maple Momentum to learn how a systematic hedge fund is run end to end: writing a mandate, testing rules against research, running a short book, managing exposure and risk, and reporting honestly when results disappoint.</p>
           <p>The code, the full mandate, and every trade are public. I'd be glad to walk through any of it.</p>
           <p><a href="https://www.linkedin.com/in/kishan-sureshkumar-b0a132374">Connect with me on LinkedIn</a></p>
         </div>
@@ -193,7 +198,7 @@ footer p{max-width:46em;margin:0 0 10px}
   </main>
 
   <footer>
-    <p>Maple Momentum is a paper portfolio built for learning. No real money is invested, no outside money is accepted, and nothing on this site is investment advice. Trades are simulated at real daily closing prices from Yahoo Finance, with trading costs included.</p>
+    <p>Maple Momentum is a paper hedge fund built for learning. No real money is invested, no outside money is accepted, and nothing on this site is investment advice. Trades are simulated at real daily closing prices from Yahoo Finance, including trading costs and stock-borrow fees. The 2-and-20 fees shown are a mock-up for illustration.</p>
     <p>Not affiliated with any bank, asset manager, or index provider.</p>
   </footer>
 </div>
@@ -212,7 +217,7 @@ function chart(rows) {
   const X = i => P + i * (W - 2 * P) / n, Y = v => H - P - (v - lo) * (H - 2 * P) / span;
   let g = "";
   for (let t = 0; t <= 4; t++) { const v = lo + span * t / 4;
-    g += `<line x1="${P}" x2="${W - P}" y1="${Y(v)}" y2="${Y(v)}" stroke="#E3E9E6"/><text x="${P - 8}" y="${Y(v) + 4}" text-anchor="end" font-size="12" fill="#5A6A70" font-family="Bricolage Grotesque">${v.toFixed(0)}</text>`; }
+    g += `<line x1="${P}" x2="${W - P}" y1="${Y(v)}" y2="${Y(v)}" stroke="#E3E9E6"/><text x="${P - 8}" y="${Y(v) + 4}" text-anchor="end" font-size="12" fill="#5A6A70" font-family="Bricolage Grotesque">${v.toFixed(span < 10 ? 1 : 0)}</text>`; }
   const lines = series.map(s => `<polyline fill="none" stroke="${s.c}" stroke-width="${s.w}" stroke-linejoin="round" points="${s.pts.filter(Boolean).map(p => X(p[0]).toFixed(1) + "," + Y(p[1]).toFixed(1)).join(" ")}"/>`).reverse().join("");
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Growth of 100: fund versus benchmarks">${g}${lines}
     <text x="${P}" y="${H - 10}" font-size="12" fill="#5A6A70" font-family="Bricolage Grotesque">${rows[0].date}</text>
@@ -221,20 +226,32 @@ function chart(rows) {
 
 function renderPerf(s) {
   const el = document.getElementById("perf");
-  if (!s || !s.live) {
-    el.innerHTML = `<div class="prelaunch"><p><strong>No track record yet.</strong> The fund goes live on December 1, 2026. Until then this space stays empty on purpose: a backtest is a hypothesis, not a result.</p></div>`;
+  if (!s || s.phase === "prelaunch" || !s.series) {
+    el.innerHTML = `<div class="prelaunch"><p><strong>No track record yet.</strong> A beta runs from December 1, 2026 and the official record starts on January 4, 2027. Until then this space stays empty on purpose: a backtest is a hypothesis, not a result.</p></div>`;
     return;
   }
+  const x = s.exposure || {};
   el.innerHTML = `<div class="perf-figs">
       <div class="fig"><div class="v">${fmtMoney(s.nav)}</div><div class="k">Net asset value</div></div>
       <div class="fig"><div class="v">${fmtPct(s.fund_return)}</div><div class="k">Fund since ${s.inception}</div></div>
+      <div class="fig"><div class="v">${fmtPct(s.net_fees_return)}</div><div class="k">After mock 2-and-20 fees</div></div>
       <div class="fig"><div class="v">${fmtPct(s.xiu_return)}</div><div class="k">XIU over the same period</div></div>
+      <div class="fig"><div class="v">${fmtPct(x.net ?? 0, 0)}</div><div class="k">Net exposure (${Math.round((x.long ?? 0) * 100)}% long, ${Math.round((x.short ?? 0) * 100)}% short)</div></div>
       <div class="fig"><div class="v">${fmtPct(s.max_drawdown)}</div><div class="k">Largest drop from a peak</div></div>
     </div>
     <div class="chart">${chart(s.series)}
       <div class="legend"><span><i style="background:#1E4A3D"></i>Fund</span><span><i style="background:#9AA8AE"></i>XIU</span><span><i style="background:#B9852B"></i>Equal-weight TSX 60</span></div>
     </div>
-    <p class="intro" style="margin-top:16px">Updated ${s.asof}. Growth of 100 since inception, after trading costs.</p>`;
+    <p class="intro" style="margin-top:16px">Updated ${s.asof}. Growth of 100 since inception, after trading costs and borrow fees.</p>`;
+}
+
+function renderBanner(s) {
+  if (!s || s.phase !== "beta") return;
+  const b = document.createElement("div");
+  b.className = "beta";
+  b.innerHTML = `<div class="wrap"><strong>Beta.</strong> This is the December 2026 shakedown run, on real prices. Results reset when the official record starts on January 4, 2027.</div>`;
+  document.body.prepend(b);
+  document.getElementById("dash-btn").textContent = "See the beta dashboard";
 }
 
 function renderTicket(t) {
@@ -244,6 +261,7 @@ function renderTicket(t) {
   document.getElementById("t-rule").textContent = t.rule_label;
   const side = document.getElementById("t-side");
   side.textContent = t.side; side.classList.toggle("sell", sell);
+  side.classList.toggle("sell", t.side === "SELL" || t.side === "SHORT");
   document.getElementById("t-what").textContent = `${t.shares.toLocaleString("en-CA")} ${t.ticker} at $${t.price.toFixed(2)}`;
   document.getElementById("t-facts").innerHTML = t.facts.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
   document.getElementById("t-why").textContent = t.rationale;
@@ -253,7 +271,7 @@ function renderTicket(t) {
 function renderLetters(list) {
   const ul = document.getElementById("letter-list");
   if (!list || !list.length) {
-    ul.outerHTML = `<div class="prelaunch"><p>The first letter, covering December 2026, will be published in the first week of January.</p></div>`;
+    ul.outerHTML = `<div class="prelaunch"><p>The first letter, covering the December 2026 beta, will be published in the first week of January.</p></div>`;
     return;
   }
   ul.innerHTML = list.map(l => `<li><a href="${l.href}">${l.title}<span>${l.summary}</span></a></li>`).join("");
@@ -262,7 +280,7 @@ function renderLetters(list) {
 fetch("site.json", { cache: "no-store" })
   .then(r => r.ok ? r.json() : null)
   .catch(() => null)
-  .then(s => { renderPerf(s); renderTicket(s && s.latest_trade); renderLetters(s && s.letters); });
+  .then(s => { renderBanner(s); renderPerf(s); renderTicket(s && s.latest_trade); renderLetters(s && s.letters); });
 </script>
 </body>
 </html>

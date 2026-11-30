@@ -29,7 +29,7 @@ def _svg_chart(nav: pd.DataFrame, w=720, h=260, pad=36) -> str:
     ticks = np.linspace(lo, hi, 5)
     grid = "".join(
         f'<line x1="{pad}" x2="{w - pad}" y1="{y:.1f}" y2="{y:.1f}" class="grid"/>'
-        f'<text x="{pad - 6}" y="{y + 4:.1f}" class="axis" text-anchor="end">{v:.0f}</text>'
+        f'<text x="{pad - 6}" y="{y + 4:.1f}" class="axis" text-anchor="end">{v:.{1 if span < 10 else 0}f}</text>'
         for v in ticks for y in [h - pad - (v - lo) * (h - 2 * pad) / span])
     d0, d1 = nav.index[0].strftime("%b %d, %Y"), nav.index[-1].strftime("%b %d, %Y")
     return (f'<svg viewBox="0 0 {w} {h}" role="img" aria-label="Fund vs XIU, rebased to 100">{grid}'
@@ -38,7 +38,7 @@ def _svg_chart(nav: pd.DataFrame, w=720, h=260, pad=36) -> str:
             f'<text x="{w - pad}" y="{h - 10}" class="axis" text-anchor="end">{d1}</text></svg>')
 
 
-def build(ledger: Ledger, out: str = "docs/index.html") -> str | None:
+def build(ledger: Ledger, out: str = "docs/index.html", phase: str = "live") -> str | None:
     db = ledger.db
     nav = pd.read_sql("SELECT * FROM nav ORDER BY date", db, parse_dates=["date"]).set_index("date")
     if nav.empty:
@@ -54,16 +54,22 @@ def build(ledger: Ledger, out: str = "docs/index.html") -> str | None:
     trades = pd.read_sql("SELECT * FROM trades ORDER BY id DESC LIMIT 25", db)
     e = html.escape
 
-    hold_rows = "".join(f"<tr><td>{e(h.ticker)}</td><td>{e(h.sector)}</td><td class=n>{h.shares:,}</td>"
-                        f"<td class=n>${h.close:,.2f}</td><td class=n>{h.weight:.1%}</td></tr>"
-                        for h in hold.itertuples())
+    def side(h):
+        return "Hedge" if h.ticker == config.BENCHMARK else ("Long" if h.shares > 0 else "Short")
+    hold = hold.assign(_o=hold.apply(lambda h: {"Long": 0, "Short": 1, "Hedge": 2}[side(h)], axis=1),
+                       _a=-hold["weight"].abs()).sort_values(["_o", "_a"])
+    hold_rows = "".join(f"<tr><td>{e(h.ticker)}</td><td>{side(h)}</td><td>{e(h.sector)}</td>"
+                        f"<td class=n>{abs(h.shares):,}</td><td class=n>${h.close:,.2f}</td>"
+                        f"<td class=n>{h.weight:+.1%}</td></tr>" for h in hold.itertuples())
+    from report import exposures
+    x = exposures(db, asof)
     trade_rows = "".join(f"<tr><td>{e(t.date)}</td><td><b>{e(t.side)}</b> {t.shares:,} {e(t.ticker)} "
                          f"@ ${t.price:,.2f}</td><td>{e(t.rationale or '')}</td></tr>"
                          for t in trades.itertuples())
     cards = [("NAV", f"C${last['nav']:,.0f}"), ("Fund return", f"{f_ret:+.2%}"),
              ("XIU return", f"{b_ret:+.2%}"), ("Excess", f"{f_ret - b_ret:+.2%}"),
              ("Volatility (ann.)", "n/a" if np.isnan(vol) else f"{vol:.1%}"), ("Max drawdown", f"{mdd:.1%}"),
-             ("Cash", f"{last['cash'] / last['nav']:.1%}"), ("Holdings", str(len(hold)))]
+             ("Long / short", f"{x['long']:.0%} / {x['short'] + x['hedge']:.0%}"), ("Net exposure", f"{x['net']:+.0%}")]
     card_html = "".join(f"<div class=card><div class=k>{k}</div><div class=v>{v}</div></div>" for k, v in cards)
 
     page = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
@@ -74,6 +80,7 @@ def build(ledger: Ledger, out: str = "docs/index.html") -> str | None:
 :root{{--ink:#15202E;--mute:#5A6A70;--line:#D6DEDA;--fund:#1E4A3D;--bench:#9AA8AE;--bg:#EDF1EF}}
 body{{margin:0;font:16px/1.55 "Bricolage Grotesque",system-ui,sans-serif;color:var(--ink);background:var(--bg)}}
 .back{{display:inline-block;margin-bottom:16px;color:var(--fund);font-weight:600}}
+.betanote{{background:#B9852B;color:#fff;padding:10px 14px;border-radius:8px}}
 a:focus-visible{{outline:3px solid #B9852B;outline-offset:3px}}
 main{{max-width:960px;margin:auto;padding:24px 16px 48px}}
 h1{{margin:0;font-size:26px}} h2{{font-size:17px;margin:32px 0 8px}}
@@ -90,20 +97,21 @@ th,td{{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vert
 th{{color:var(--mute);font-weight:500;font-size:13px}} .n{{text-align:right;white-space:nowrap}}
 .wrap{{overflow-x:auto}} footer{{color:var(--mute);font-size:13px;margin-top:32px}}
 </style></head><body><main>
+{'<p class=betanote><b>Beta.</b> December 2026 shakedown run on real prices; results reset on January 4, 2027.</p>' if phase == 'beta' else ''}
 <a class=back href="index.html">Back to Maple Momentum</a>
-<h1>Live dashboard</h1>
-<p class=sub>A rules-based paper fund on the S&amp;P/TSX 60 with C$500,000 of simulated capital, filled at real
-closing prices. Updated {asof}; inception {nav.index[0].date()}.</p>
+<h1>{'Beta dashboard' if phase == 'beta' else 'Live dashboard'}</h1>
+<p class=sub>A rules-based long/short paper hedge fund on the S&amp;P/TSX 60 with C$500,000 of simulated capital,
+filled at real closing prices. Updated {asof}; inception {nav.index[0].date()}.</p>
 <div class=cards>{card_html}</div>
 <h2>Growth of 100 <span class=legend><span style="background:var(--fund)"></span>Fund
 <span style="background:var(--bench)"></span>XIU</span></h2>
 {_svg_chart(nav)}
-<h2>Holdings</h2><div class=wrap><table><tr><th>Ticker</th><th>Sector</th><th class=n>Shares</th>
+<h2>Positions</h2><div class=wrap><table><tr><th>Ticker</th><th>Side</th><th>Sector</th><th class=n>Shares</th>
 <th class=n>Close</th><th class=n>Weight</th></tr>{hold_rows}</table></div>
 <h2>Recent trades and why</h2><div class=wrap><table><tr><th>Date</th><th>Trade</th><th>Rationale</th></tr>
 {trade_rows or '<tr><td colspan=3>No trades yet.</td></tr>'}</table></div>
 <footer>Paper fund for learning: trades are simulated at real daily closing prices (Yahoo Finance) with
-{config.COST_BPS:g} bps costs per trade. The rules decide every trade; AI only writes the explanation.
+{config.COST_BPS:g} bps costs per trade and a {config.BORROW_COST:.0%} yearly borrow fee on shorts. The rules decide every trade; AI only writes the explanation.
 Not investment advice. Managed by Kishan Sureshkumar.</footer>
 </main></body></html>"""
     os.makedirs(os.path.dirname(out), exist_ok=True)

@@ -19,11 +19,12 @@ import pandas as pd
 import config
 import dashboard
 from ledger import Ledger
-from report import load_series
+from report import exposures, load_series, net_of_fees
 
 DOCS = "docs"
-RULE_LABEL = {"new_position": "Monthly rebalance", "exit": "Monthly rebalance", "resize": "Monthly rebalance",
-              "trailing_stop": "Daily risk check", "trim": "Daily risk check"}
+RULE_LABEL = {**{r: "Monthly rebalance" for r in ("new_long", "exit_long", "new_short", "cover_short", "resize",
+                                                  "hedge", "new_position", "exit")},
+              **{r: "Daily risk check" for r in ("trailing_stop", "trim", "short_stop", "short_trim")}}
 
 LETTER_PAGE = """<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title>
@@ -52,11 +53,23 @@ def _ticket(ledger: Ledger) -> dict | None:
     f = json.loads(r["facts"])
     rule = r["rule"]
     facts = []
-    if rule in ("new_position", "resize"):
+    if rule == "new_short" or (rule == "resize" and f.get("position") == "short"):
+        facts = [("Momentum, 12 months less 1", _pct(f.get("momentum_12_1", 0))),
+                 ("Rank among short candidates", f"{f.get('short_rank')} weakest of {f.get('n_short_candidates')}"),
+                 ("Short weight after the trade", f"{abs(f.get('weight_after', 0)):.1%}")]
+    elif rule == "hedge":
+        facts = [("Net exposure before hedging", f"{f.get('net_exposure_before_hedge', 0):.0%}"),
+                 ("Net exposure limit", f"{f.get('net_exposure_limit', config.NET_MAX):.0%}"),
+                 ("XIU hedge after the trade", f"{abs(f.get('weight_after', 0)):.1%}")]
+    elif rule == "short_stop":
+        facts = [("Low close since shorting", f"${f.get('low_close_since_short', 0):,.2f}"),
+                 ("Previous close", f"${f.get('prev_close', 0):,.2f}"),
+                 ("Rise from the low", f"{f.get('rise_from_low', 0):.1%}")]
+    elif rule in ("new_long", "new_position", "resize"):
         facts = [("Momentum, 12 months less 1", _pct(f.get("momentum_12_1", 0))),
                  ("Rank among eligible stocks", f"{f.get('eligible_rank')} of {f.get('n_eligible')}"),
                  ("Weight after the trade", f"{f.get('weight_after', 0):.1%}")]
-    elif rule == "exit":
+    elif rule in ("exit", "exit_long", "cover_short"):
         facts = [("Weight before the trade", f"{f.get('weight_before', 0):.1%}")]
         if f.get("eligible_rank"):
             facts.insert(0, ("Rank among eligible stocks", f"{f['eligible_rank']} of {f.get('n_eligible')}"))
@@ -73,20 +86,23 @@ def _ticket(ledger: Ledger) -> dict | None:
             "rationale": r["rationale"], "label": "Latest trade, filled at that day's closing price."}
 
 
-def _letters(nav: pd.DataFrame | None) -> list[dict]:
+def _letters(nav: pd.DataFrame | None, src: str = config.LETTERS_DIR, sub: str = "letters",
+             label: str = "") -> list[dict]:
     import markdown
 
     out = []
-    os.makedirs(os.path.join(DOCS, "letters"), exist_ok=True)
-    for path in sorted(glob.glob(os.path.join(config.LETTERS_DIR, "????-??.md")), reverse=True):
+    os.makedirs(os.path.join(DOCS, sub), exist_ok=True)
+    for path in sorted(glob.glob(os.path.join(src, "????-??.md")), reverse=True):
         month = os.path.basename(path)[:-3]
         with open(path) as fh:
             md = fh.read()
         body = markdown.markdown(md, extensions=["tables"])
         body = body.replace("<table>", '<div class="wrap"><table>').replace("</table>", "</table></div>")
         title = pd.Period(month, "M").strftime("%B %Y")
-        with open(os.path.join(DOCS, "letters", f"{month}.html"), "w") as fh:
-            fh.write(LETTER_PAGE.format(title=f"Maple Momentum: {title} letter", body=body))
+        page = LETTER_PAGE.format(title=f"Maple Momentum: {label}{title} letter", body=body)
+        page = page.replace('href="../index.html#letters"', f'href="{"../" * (sub.count("/") + 1)}index.html#letters"')
+        with open(os.path.join(DOCS, sub, f"{month}.html"), "w") as fh:
+            fh.write(page)
         summary = ""
         if nav is not None:
             m = nav[nav.index.to_period("M") == pd.Period(month, "M")]
@@ -96,40 +112,66 @@ def _letters(nav: pd.DataFrame | None) -> list[dict]:
                 b0 = prior["benchmark"].iloc[-1] if not prior.empty else m["benchmark"].iloc[0]
                 summary = (f"Fund {_pct(m['nav'].iloc[-1] / f0 - 1)}, "
                            f"XIU {_pct(m['benchmark'].iloc[-1] / b0 - 1)}")
-        out.append({"href": f"letters/{month}.html", "title": title, "summary": summary})
+        out.append({"href": f"{sub}/{month}.html", "title": label + title, "summary": summary})
     return out
 
 
+def _has_nav(path: str) -> bool:
+    if not os.path.exists(path):
+        return False
+    led = Ledger(path)
+    n = led.db.execute("SELECT COUNT(*) FROM nav").fetchone()[0]
+    led.db.close()
+    return n > 0
+
+
 def build(db_path: str = config.DB_PATH) -> str:
+    """Publish the live fund if it has started, otherwise the beta, otherwise the pre-launch page."""
     os.makedirs(DOCS, exist_ok=True)
     here = os.path.dirname(os.path.abspath(__file__))
     shutil.copy(os.path.join(here, "site", "index.html"), os.path.join(DOCS, "index.html"))
     open(os.path.join(DOCS, ".nojekyll"), "w").close()
 
-    data = {"live": False, "letters": []}
-    if os.path.exists(db_path):
-        ledger = Ledger(db_path)
+    beta_letters_dir = os.path.join(config.LETTERS_DIR, "beta")
+    if _has_nav(db_path):
+        phase, path = "live", db_path
+    elif _has_nav(config.BETA_DB):
+        phase, path = "beta", config.BETA_DB
+    else:
+        phase, path = "prelaunch", None
+
+    data = {"phase": phase, "live": phase == "live", "beta_start": config.BETA_START,
+            "live_start": config.LIVE_START, "letters": []}
+    if path:
+        ledger = Ledger(path)
         nav = load_series(ledger.db)
-        if not nav.empty:
-            dashboard.build(ledger, out=os.path.join(DOCS, "dashboard.html"))
-            mdd = float((nav["nav"] / nav["nav"].cummax() - 1).min())
-            series = [{"date": d.strftime("%Y-%m-%d"), "nav": round(float(r.nav), 2),
-                       "xiu": round(float(r.benchmark), 4),
-                       "ew": None if "EW_TSX60" not in nav or np.isnan(r.EW_TSX60) else round(float(r.EW_TSX60), 4)}
-                      for d, r in nav.iterrows()]
-            data = {"live": True, "asof": nav.index[-1].strftime("%Y-%m-%d"),
-                    "inception": nav.index[0].strftime("%B %d, %Y").replace(" 0", " "),
-                    "nav": float(nav["nav"].iloc[-1]),
-                    "fund_return": float(nav["nav"].iloc[-1] / config.START_CAPITAL - 1),
-                    "xiu_return": float(nav["benchmark"].iloc[-1] / nav["benchmark"].iloc[0] - 1),
-                    "max_drawdown": mdd, "series": series, "latest_trade": _ticket(ledger),
-                    "letters": _letters(nav)}
-    if not data["live"]:
+        dashboard.build(ledger, out=os.path.join(DOCS, "dashboard.html"), phase=phase)
+        series = [{"date": d.strftime("%Y-%m-%d"), "nav": round(float(r.nav), 2),
+                   "xiu": round(float(r.benchmark), 4),
+                   "ew": None if "EW_TSX60" not in nav or np.isnan(r.EW_TSX60) else round(float(r.EW_TSX60), 4)}
+                  for d, r in nav.iterrows()]
+        nf = net_of_fees(nav["nav"])
+        data.update({
+            "asof": nav.index[-1].strftime("%Y-%m-%d"),
+            "inception": nav.index[0].strftime("%B %d, %Y").replace(" 0", " "),
+            "nav": float(nav["nav"].iloc[-1]),
+            "fund_return": float(nav["nav"].iloc[-1] / config.START_CAPITAL - 1),
+            "net_fees_return": float(nf.iloc[-1] / config.START_CAPITAL - 1),
+            "xiu_return": float(nav["benchmark"].iloc[-1] / nav["benchmark"].iloc[0] - 1),
+            "max_drawdown": float((nav["nav"] / nav["nav"].cummax() - 1).min()),
+            "exposure": exposures(ledger.db, nav.index[-1].strftime("%Y-%m-%d")),
+            "series": series, "latest_trade": _ticket(ledger)})
+        ledger.db.close()
+        if phase == "live":
+            data["letters"] = _letters(nav) + _letters(None, beta_letters_dir, "letters/beta", "Beta: ")
+        else:
+            data["letters"] = _letters(nav, beta_letters_dir, "letters/beta", "Beta: ")
+    else:
         with open(os.path.join(DOCS, "dashboard.html"), "w") as fh:
             fh.write(LETTER_PAGE.format(title="Maple Momentum: dashboard", body=(
-                "<h1>The dashboard goes live on December 1, 2026</h1><p>Holdings, every trade with its reason, "
-                "and performance against XIU will appear here after the fund's first trading day.</p>")))
-        data["letters"] = _letters(None)
+                "<h1>The beta starts on December 1, 2026</h1><p>Long and short positions, exposure, every trade "
+                "with its reason, and performance will appear here after the first trading day. The official "
+                "track record starts on January 4, 2027.</p>")))
     with open(os.path.join(DOCS, "site.json"), "w") as fh:
         json.dump(data, fh)
     return os.path.join(DOCS, "index.html")
