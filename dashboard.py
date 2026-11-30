@@ -63,6 +63,11 @@ def build(ledger: Ledger, out: str = "docs/index.html", phase: str = "live") -> 
                         f"<td class=n>{h.weight:+.1%}</td></tr>" for h in hold.itertuples())
     from report import exposures
     x = exposures(db, asof)
+    sec = hold.assign(L=hold["weight"].clip(lower=0), S=(-hold["weight"]).clip(lower=0)).groupby("sector")[["L", "S"]].sum()
+    sec["N"] = sec["L"] - sec["S"]
+    sec = sec.reindex(sec["N"].abs().sort_values(ascending=False).index)
+    sector_rows = "".join(f"<tr><td>{e(s)}</td><td class=n>{r.L:.1%}</td><td class=n>{r.S:.1%}</td>"
+                          f"<td class=n>{r.N:+.1%}</td></tr>" for s, r in sec.iterrows())
     trade_rows = "".join(f"<tr><td>{e(t.date)}</td><td><b>{e(t.side)}</b> {t.shares:,} {e(t.ticker)} "
                          f"@ ${t.price:,.2f}</td><td>{e(t.rationale or '')}</td></tr>"
                          for t in trades.itertuples())
@@ -106,6 +111,7 @@ filled at real closing prices. Updated {asof}; inception {nav.index[0].date()}.<
 <h2>Growth of 100 <span class=legend><span style="background:var(--fund)"></span>Fund
 <span style="background:var(--bench)"></span>XIU</span></h2>
 {_svg_chart(nav)}
+<h2>Exposure by sector</h2><div class=wrap><table><tr><th>Sector</th><th class=n>Long</th><th class=n>Short</th><th class=n>Net</th></tr>{sector_rows}</table></div>
 <h2>Positions</h2><div class=wrap><table><tr><th>Ticker</th><th>Side</th><th>Sector</th><th class=n>Shares</th>
 <th class=n>Close</th><th class=n>Weight</th></tr>{hold_rows}</table></div>
 <h2>Recent trades and why</h2><div class=wrap><table><tr><th>Date</th><th>Trade</th><th>Rationale</th></tr>

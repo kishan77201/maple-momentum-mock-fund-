@@ -85,6 +85,11 @@ h2{font:800 clamp(1.8rem,3.4vw,2.5rem)/1.1 var(--display);letter-spacing:-.025em
 .evidence .big{font:800 2.6rem/1 var(--display);letter-spacing:-.03em;color:var(--spruce);font-variant-numeric:tabular-nums}
 .evidence p{font-size:1rem;margin:10px 0 0;color:#2C3A44}
 
+/* research */
+.research{display:grid;grid-template-columns:repeat(3,1fr);gap:40px;max-width:1040px}
+.research h3{font:600 1.15rem/1.3 var(--display);margin:0 0 8px;padding-top:14px;border-top:3px solid var(--spruce)}
+.research p{margin:0;font-size:1.02rem;color:#2C3A44}
+
 /* letters */
 .letters{list-style:none;padding:0;margin:0;max-width:40em}
 .letters li{border-bottom:1px solid var(--line)}
@@ -103,7 +108,7 @@ footer p{max-width:46em;margin:0 0 10px}
 
 @media (max-width:860px){
   .hero{grid-template-columns:1fr;gap:40px;padding:32px 0 64px}
-  .rules,.evidence{grid-template-columns:1fr}
+  .rules,.evidence,.research{grid-template-columns:1fr}
   .top nav{display:none}
   .about{grid-template-columns:1fr}
   .perf-figs{display:grid;grid-template-columns:1fr 1fr;gap:24px 20px}
@@ -120,7 +125,7 @@ footer p{max-width:46em;margin:0 0 10px}
       Maple Momentum
     </a>
     <nav aria-label="Sections">
-      <a href="#performance">Performance</a><a href="#rules">How it works</a><a href="#letters">Letters</a><a href="#about">About</a>
+      <a href="#performance">Performance</a><a href="#rules">How it works</a><a href="#research">Research</a><a href="#letters">Letters</a><a href="#about">About</a>
     </nav>
   </header>
 
@@ -175,6 +180,25 @@ footer p{max-width:46em;margin:0 0 10px}
         <div><div class="big">+0.8</div><p>Points a year by which MSCI's long-only Canada momentum index beat its parent over the ten live years to October 2026 (<a href="https://www.msci.com/documents/10199/d3562e21-db3c-4900-84f4-fdb63c90be54">MSCI factsheet</a>). Studies of Canadian stocks found much of the profit on the short side, which is why this fund shorts.</p></div>
         <div><div class="big">163%</div><p>How far the weakest US stocks rallied from March to May 2009, while winners rose 8% (<a href="https://www.nber.org/papers/w20439">Daniel and Moskowitz</a>). Squeezes like that are why every short has a stop and the whole book is sized by risk.</p></div>
         <div><div class="big">16 yrs</div><p>Roughly how long a record must run to prove skill at an information ratio of 0.5. The fund is judged on whether it follows its process, not on one lucky year.</p></div>
+      </div>
+    </section>
+
+    <section id="research" aria-labelledby="res-h">
+      <h2 id="res-h">Research beyond the rules</h2>
+      <p class="intro">The rules choose every trade. Research decides which ideas are worth testing next, and every idea has to earn its way into the fund through evidence.</p>
+      <div class="research">
+        <div>
+          <h3>Weekly market briefing</h3>
+          <p>Every Saturday: what moved the TSX and why, the opportunities and threats for both the long and short books, squeeze risks, and a dated calendar of the week ahead.</p>
+        </div>
+        <div>
+          <h3>Emerging themes</h3>
+          <p>New technologies and ideas that could reshape Canadian markets before they show up in prices: what each one is, why it matters now, which TSX companies are exposed, and how much of it is hype.</p>
+        </div>
+        <div>
+          <h3>From idea to rule</h3>
+          <p>A theme never jumps the queue. If it is real, its stocks rise into the momentum rankings on their own. If it suggests a better rule, the change is backtested on real prices, logged, and applied only between months.</p>
+        </div>
       </div>
     </section>
 
