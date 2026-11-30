@@ -8,7 +8,7 @@ import os
 # --- Fund ---------------------------------------------------------------
 FUND_NAME = "Maple Momentum Paper Fund"
 START_CAPITAL = 500_000.00          # C$, paper money
-LIVE_START = "2026-12-01"           # first trading day of the live track record; the
+LIVE_START = "2027-01-04"           # first trading day of the live track record; the
                                     # daily job does nothing before this date
 BENCHMARK = "XIU.TO"              # iShares S&P/TSX 60 Index ETF (primary benchmark)
 EXTRA_BENCHMARKS = ["FCCM.NE"]      # Fidelity Canadian Momentum ETF, listed on Cboe Canada (Yahoo ".NE")
