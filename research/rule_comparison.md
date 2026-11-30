@@ -2,12 +2,13 @@
 
 Period from 2021-01-04. Index membership is point-in-time only where universe_history.csv has dated changes; earlier dates mostly use today's TSX 60 list, which flatters momentum (survivorship bias): compare the variants with each other, not with the benchmark.
 
-| Variant | Ann. return | XIU ann. return | Excess / yr | Volatility | Sharpe | Max drawdown | Turnover / yr | Trades / yr | Stop-outs | Costs paid | Avg cash |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Live rules: buffer 22, no stop, 10 bps | 19.1% | 15.7% | 3.4% | 14.3% | 1.30 | -11.1% | 181.5% | 70 | 0 | C$18,348 | 2.9% |
-| With 15% trailing stop | 13.8% | 15.7% | -1.9% | 13.2% | 1.04 | -17.9% | 244.3% | 90 | 96 | C$21,585 | 6.6% |
-| No buffer (sell outside top 15) | 18.5% | 15.7% | 2.8% | 14.0% | 1.28 | -12.2% | 349.5% | 116 | 0 | C$34,767 | 2.7% |
-| 20 bps costs | 18.7% | 15.7% | 3.0% | 14.3% | 1.28 | -11.2% | 181.9% | 70 | 0 | C$36,375 | 3.0% |
-| 30 bps costs | 18.3% | 15.7% | 2.7% | 14.3% | 1.25 | -11.5% | 181.8% | 71 | 0 | C$53,925 | 2.8% |
-| Stop + 30 bps costs | 12.8% | 15.7% | -2.9% | 13.2% | 0.98 | -19.0% | 244.8% | 91 | 96 | C$63,029 | 6.6% |
-| Vol target 12% | 16.3% | 15.7% | 0.7% | 12.4% | 1.29 | -10.0% | 172.1% | 83 | 0 | C$16,177 | 14.2% |
+| Variant | Ann. return | XIU ann. return | Excess / yr | Volatility | Sharpe | Max drawdown | Beta to XIU | Avg gross | Avg net | Turnover / yr | Trades / yr | Stop-outs | Costs + borrow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Live rules: L/S 100/70, hedge to 50% net, vol 10% | 8.4% | 15.7% | -7.3% | 10.9% | 0.80 | -20.2% | 0.22 | 132.5% | 30.8% | 354.7% | 187 | 97 | C$45,662 |
+| No index hedge | 8.3% | 15.7% | -7.3% | 10.8% | 0.80 | -20.2% | 0.22 | 131.8% | 30.7% | 352.4% | 186 | 97 | C$45,283 |
+| No vol target | 9.6% | 15.7% | -6.1% | 13.9% | 0.73 | -24.1% | 0.30 | 160.5% | 38.3% | 416.6% | 166 | 97 | C$56,426 |
+| No short squeeze stop | 7.5% | 15.7% | -8.2% | 11.1% | 0.71 | -24.0% | 0.19 | 135.1% | 27.4% | 322.3% | 171 | 0 | C$43,228 |
+| Light shorts (130/30 style) | 10.9% | 15.7% | -4.7% | 10.5% | 1.05 | -13.3% | 0.41 | 127.1% | 50.7% | 291.6% | 181 | 97 | C$39,274 |
+| Near market-neutral (net max 10%) | 5.6% | 15.7% | -10.1% | 10.5% | 0.57 | -21.7% | 0.07 | 151.0% | 13.0% | 401.6% | 198 | 97 | C$51,571 |
+| 30 bps costs + 2% borrow | 6.4% | 15.7% | -9.3% | 10.9% | 0.63 | -23.6% | 0.22 | 132.8% | 30.7% | 356.7% | 188 | 97 | C$111,751 |
+| Long-only (previous design) | 19.1% | 15.7% | 3.4% | 14.3% | 1.30 | -11.1% | 0.87 | 97.1% | 97.1% | 181.5% | 70 | 0 | C$18,348 |
