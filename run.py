@@ -46,47 +46,71 @@ def run_backtest(prices, start, end, db, explain) -> Ledger:
 def summarize(ledger: Ledger) -> dict:
     nav = pd.read_sql("SELECT * FROM nav ORDER BY date", ledger.db, parse_dates=["date"]).set_index("date")
     tr = pd.read_sql("SELECT * FROM trades", ledger.db)
+    h = pd.read_sql("SELECT date, value FROM holdings_daily", ledger.db)
+    fees = pd.read_sql("SELECT SUM(amount) AS a FROM fees_daily WHERE kind='borrow'", ledger.db)["a"].iloc[0] or 0.0
     years = max(len(nav) / 252, 1e-9)
     r = nav["nav"].pct_change().dropna()
+    br = nav["benchmark"].pct_change().dropna()
     ann = (nav["nav"].iloc[-1] / config.START_CAPITAL) ** (1 / years) - 1
     b_ann = (nav["benchmark"].iloc[-1] / nav["benchmark"].iloc[0]) ** (1 / years) - 1
     vol = r.std() * np.sqrt(252)
+    beta = r.cov(br) / br.var() if br.var() else np.nan
+    longs = h[h["value"] > 0].groupby("date")["value"].sum()
+    shorts = -h[h["value"] < 0].groupby("date")["value"].sum()
+    navd = nav.set_index(nav.index.strftime("%Y-%m-%d"))["nav"]
+    gross = (longs.add(shorts, fill_value=0) / navd).dropna()
+    net = (longs.sub(shorts, fill_value=0) / navd).dropna()
     return {
         "Ann. return": ann, "XIU ann. return": b_ann, "Excess / yr": ann - b_ann, "Volatility": vol,
         "Sharpe": (r.mean() * 252 - config.RISK_FREE_RATE) / vol if vol else np.nan,
         "Max drawdown": (nav["nav"] / nav["nav"].cummax() - 1).min(),
+        "Beta to XIU": beta, "Avg gross": gross.mean(), "Avg net": net.mean(),
         "Turnover / yr": tr["value"].sum() / 2 / nav["nav"].mean() / years,
         "Trades / yr": len(tr) / years,
-        "Stop-outs": int((tr["rule"] == "trailing_stop").sum()),
-        "Costs paid": tr["cost"].sum(),
-        "Avg cash": (nav["cash"] / nav["nav"]).mean(),
+        "Stop-outs": int(tr["rule"].isin(["trailing_stop", "short_stop"]).sum()),
+        "Costs + borrow": tr["cost"].sum() + fees,
     }
 
 
-def cmd_daily(args):
-    ledger = Ledger(args.db)
-    explain = make_explainer(args.llm)
-    start = (pd.Timestamp.today() - pd.Timedelta(days=600)).strftime("%Y-%m-%d")
-    prices = _prices(args, start)
+def _run_phase(name, db, start, end, prices, explain, letters_dir):
+    """Process every new trading day in [start, end) for one ledger. Returns days processed."""
+    ledger = Ledger(db)
     last = ledger.last_nav_date()
-    live_start = pd.Timestamp(args.start or config.LIVE_START)
-    if last is None:          # first run: start on the first trading day on/after LIVE_START, then catch up
-        dates = prices.index[prices.index >= live_start]
-    else:
-        dates = prices.index[prices.index > pd.Timestamp(last)]
-    if last is None and len(dates) == 0:
-        print(f"The fund goes live on the first trading day on or after {live_start.date()}; nothing to do yet.")
-    elif len(dates) == 0:
-        print("Nothing new to process (market closed or already up to date).")
+    dates = prices.index[prices.index >= pd.Timestamp(start)]
+    if end:
+        dates = dates[dates < pd.Timestamp(end)]
+    if last is not None:
+        dates = dates[dates > pd.Timestamp(last)]
     for dt in dates:
         res = run_day(ledger, prices, dt, explain)
-        print(f"{res['date']}: NAV C${res['nav']:,.2f}, {res['trades']} trade(s)"
+        print(f"[{name}] {res['date']}: NAV C${res['nav']:,.2f}, {res['trades']} trade(s)"
               + (" [rebalance]" if res["rebalance"] else ""))
         if res["rebalance"] and ledger.get("inception") != res["date"]:
             prev_month = (dt - pd.offsets.MonthBegin(1)).strftime("%Y-%m")
-            path = write_letter(ledger, prev_month)
+            path = write_letter(ledger, prev_month, out_dir=letters_dir)
             if path:
                 print(f"  wrote {path}")
+    # a beta that has ended gets a final letter for its last month
+    if end and len(dates) and pd.Timestamp(end) <= prices.index[-1]:
+        path = write_letter(ledger, dates[-1].strftime("%Y-%m"), out_dir=letters_dir)
+        if path:
+            print(f"  wrote {path}")
+    ledger.db.close()
+    return len(dates)
+
+
+def cmd_daily(args):
+    explain = make_explainer(args.llm)
+    start = (pd.Timestamp.today() - pd.Timedelta(days=600)).strftime("%Y-%m-%d")
+    prices = _prices(args, start)
+    live_start = args.start or config.LIVE_START
+    n = 0
+    if config.BETA_START and not args.start:
+        n += _run_phase("beta", config.BETA_DB, config.BETA_START, live_start, prices, explain,
+                        os.path.join(config.LETTERS_DIR, "beta"))
+    n += _run_phase("live", args.db, live_start, None, prices, explain, config.LETTERS_DIR)
+    if n == 0:
+        print("Nothing new to process (before the start date, market closed, or already up to date).")
     sitebuild.build(args.db)
     print("  website updated: docs/")
 
@@ -106,13 +130,14 @@ def cmd_backtest(args):
 
 
 VARIANTS = [
-    ("Live rules: buffer 22, no stop, 10 bps", {}),
-    ("With 15% trailing stop", {"USE_TRAILING_STOP": True}),
-    ("No buffer (sell outside top 15)", {"BUFFER_RANK": config.N_HOLDINGS}),
-    ("20 bps costs", {"COST_BPS": 20}),
-    ("30 bps costs", {"COST_BPS": 30}),
-    ("Stop + 30 bps costs", {"USE_TRAILING_STOP": True, "COST_BPS": 30}),
-    ("Vol target 12%", {"USE_VOL_TARGET": True}),
+    ("Live rules: L/S 100/70, hedge to 50% net, vol 10%", {}),
+    ("No index hedge", {"USE_INDEX_HEDGE": False}),
+    ("No vol target", {"USE_VOL_TARGET": False}),
+    ("No short squeeze stop", {"SHORT_STOP": 99.0}),
+    ("Light shorts (130/30 style)", {"SHORT_BOOK": 0.30}),
+    ("Near market-neutral (net max 10%)", {"NET_MAX": 0.10}),
+    ("30 bps costs + 2% borrow", {"COST_BPS": 30, "BORROW_COST": 0.02}),
+    ("Long-only (previous design)", {"STRATEGY": "long_only", "USE_VOL_TARGET": False}),
 ]
 
 
@@ -135,14 +160,15 @@ def cmd_compare(args):
         print(f"  done: {name}")
     os.remove("compare_tmp.db")
     df = pd.DataFrame(rows).T
-    pct = ["Ann. return", "XIU ann. return", "Excess / yr", "Volatility", "Max drawdown", "Turnover / yr", "Avg cash"]
+    pct = ["Ann. return", "XIU ann. return", "Excess / yr", "Volatility", "Max drawdown", "Turnover / yr",
+           "Avg gross", "Avg net"]
     fmt = df.copy().astype(object)
     for c in df.columns:
         if c in pct:
             fmt[c] = df[c].map(lambda x: f"{x:.1%}")
-        elif c == "Costs paid":
+        elif c == "Costs + borrow":
             fmt[c] = df[c].map(lambda x: f"C${x:,.0f}")
-        elif c == "Sharpe":
+        elif c in ("Sharpe", "Beta to XIU"):
             fmt[c] = df[c].map(lambda x: f"{x:.2f}")
         else:
             fmt[c] = df[c].map(lambda x: f"{x:,.0f}")

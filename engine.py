@@ -1,5 +1,9 @@
 """One trading day of the fund: risk checks or monthly rebalance, fills, NAV.
 
+Long/short accounting: positions are signed share counts (shorts are negative).
+Selling short adds the proceeds to cash; covering spends cash. NAV is always
+cash + sum(shares x price), so a short loses money when its price rises.
+
 Timing rule (no look-ahead): every DECISION uses closes up to the previous
 trading day; every FILL happens at today's close.
 """
@@ -12,16 +16,30 @@ import pandas as pd
 
 import config
 from ledger import Ledger
-from strategy import exposure_scale, score_universe, select
+from strategy import exposure_scale, score_universe, select, select_shorts
 from universe import members_on, sector_of
 
 RULE_TEXT = {
-    "new_position": "Monthly rebalance: stock entered the top-15 eligible list",
-    "exit": "Monthly rebalance: stock no longer qualifies for the portfolio",
-    "resize": "Monthly rebalance: position more than 1 pp away from target weight",
-    "trailing_stop": "Daily risk check: close fell 15% or more below peak since purchase",
-    "trim": "Daily risk check: position drifted above the 12% trim trigger",
+    "new_long": "Monthly rebalance: stock entered the top-15 eligible longs",
+    "exit_long": "Monthly rebalance: stock no longer qualifies as a long",
+    "new_short": "Monthly rebalance: stock entered the 14 weakest downtrend stocks",
+    "cover_short": "Monthly rebalance: stock no longer qualifies as a short",
+    "resize": "Monthly rebalance: position more than 1 pp away from its target weight",
+    "hedge": "Monthly rebalance: index hedge sized to keep net exposure within its limit",
+    "trailing_stop": "Daily risk check: long fell 15% or more below its peak since purchase",
+    "trim": "Daily risk check: long drifted above the 12% trim trigger",
+    "short_stop": "Daily risk check: short rose 20% or more above its low since shorting (squeeze stop)",
+    "short_trim": "Daily risk check: short grew above the 8% short-size limit",
 }
+ACTION = {(1, True): "BUY", (-1, True): "SELL", (-1, False): "SHORT", (1, False): "COVER"}
+
+
+def sector(t: str) -> str:
+    return "Index hedge" if t == config.BENCHMARK else sector_of(t)
+
+
+def book_of(t: str, shares: float) -> str:
+    return "Hedge" if t == config.BENCHMARK else ("Long" if shares > 0 else "Short")
 
 
 def run_day(ledger: Ledger, prices: pd.DataFrame, date: pd.Timestamp, explain) -> dict:
@@ -40,22 +58,28 @@ def run_day(ledger: Ledger, prices: pd.DataFrame, date: pd.Timestamp, explain) -
         ledger.set("inception", d)
         ledger.cash = config.START_CAPITAL
 
-    # 1) overnight P&L on positions carried into today, then peaks from yesterday's close
+    # 1) overnight P&L, borrow fees on shorts, and best-close tracking (all on known prices)
+    short_value = 0.0
     for t, p in ledger.positions().items():
-        y, px = yday[t], today[t]
-        ledger.add_pnl(d, t, p["shares"] * (px - y))
-        ledger.update_peak(t, y)
+        ledger.add_pnl(d, t, p["shares"] * (today[t] - yday[t]), book_of(t, p["shares"]))
+        ledger.update_peak(t, float(yday[t]))
+        if p["shares"] < 0:
+            short_value += -p["shares"] * yday[t]
+    if short_value and config.BORROW_COST:
+        fee = short_value * config.BORROW_COST / 252
+        ledger.cash = ledger.cash - fee
+        ledger.add_fee(d, "borrow", fee)
     pos = ledger.positions()
 
     nav_now = ledger.cash + sum(p["shares"] * today[t] for t, p in pos.items())
     rebalance = inception or date.month != prev_date.month
 
     if rebalance:
-        orders, scores, scale = _plan_rebalance(pos, hist, today, nav_now, members)
+        orders, scale = _plan_rebalance(pos, hist, today, nav_now, members)
         ledger.set("exposure_scale", scale)
     else:
         scale = float(ledger.get("exposure_scale", 1.0))
-        orders, scores = _plan_risk(pos, hist, today, nav_now, ledger.cash, scale), None
+        orders = _plan_risk(pos, hist, today, nav_now, ledger.cash, scale)
 
     trade_ids = _execute(ledger, orders, today, nav_now, d)
 
@@ -67,18 +91,22 @@ def run_day(ledger: Ledger, prices: pd.DataFrame, date: pd.Timestamp, explain) -
     sector_w: dict[str, float] = {}
     for t, p in pos.items():
         v = p["shares"] * today[t]
-        sector_w[sector_of(t)] = sector_w.get(sector_of(t), 0) + v / nav
-        ledger.add_holding(d, t, p["shares"], float(today[t]), v, v / nav, sector_of(t))
+        sector_w[sector(t)] = sector_w.get(sector(t), 0) + v / nav
+        ledger.add_holding(d, t, p["shares"], float(today[t]), v, v / nav, sector(t))
     _record_benchmarks(ledger, d, today, yday, members, inception)
 
-    # 3) finish each trade's fact record with post-trade weights, then explain it
+    # 3) finish each trade's fact record with post-trade weights and exposures, then explain it
+    long_x = sum(p["shares"] * today[t] for t, p in pos.items() if p["shares"] > 0) / nav
+    short_x = -sum(p["shares"] * today[t] for t, p in pos.items() if p["shares"] < 0) / nav
     for tid, o in trade_ids:
         sh_after = pos[o["ticker"]]["shares"] if o["ticker"] in pos else 0
         o["facts"]["weight_after"] = round(sh_after * today[o["ticker"]] / nav, 4)
-        o["facts"]["sector_weight_after"] = round(sector_w.get(o["facts"]["sector"], 0.0), 4)
+        o["facts"]["sector_net_weight_after"] = round(sector_w.get(o["facts"]["sector"], 0.0), 4)
         o["facts"]["fund_nav_after"] = round(nav, 2)
-        ledger.db.execute("UPDATE trades SET facts=? WHERE id=?",
-                          (json.dumps(o["facts"], default=float), tid))
+        if config.long_short():
+            o["facts"]["fund_gross_exposure_after"] = round(long_x + short_x, 4)
+            o["facts"]["fund_net_exposure_after"] = round(long_x - short_x, 4)
+        ledger.db.execute("UPDATE trades SET facts=? WHERE id=?", (json.dumps(o["facts"], default=float), tid))
         ledger.set_rationale(tid, explain(o["facts"]))
 
     ledger.commit()
@@ -111,116 +139,185 @@ def _metrics(scores, t):
     if scores is None or t not in scores.index:
         return {}
     r = scores.loc[t]
-    elig = r["elig_rank"]
-    return {"rank": int(r["rank"]), "n_scored": int(len(scores)),
-            "eligible_rank": None if pd.isna(elig) else int(elig),
-            "n_eligible": int(scores["uptrend"].sum()),
-            "buy_rank_limit": config.N_HOLDINGS, "sell_buffer_rank": config.BUFFER_RANK,
-            "score": round(float(r["score"]), 3),
-            "momentum_12_1": round(float(r["momentum"]), 4), "volatility": round(float(r["volatility"]), 4),
-            "prev_close": round(float(r["last_close"]), 2), "ma200": round(float(r["ma200"]), 2),
-            "above_200d_ma": bool(r["uptrend"])}
+    m = {"rank": int(r["rank"]), "n_scored": int(len(scores)),
+         "n_eligible": int(scores["uptrend"].sum()), "n_short_candidates": int((~scores["uptrend"]).sum()),
+         "score": round(float(r["score"]), 3),
+         "momentum_12_1": round(float(r["momentum"]), 4), "volatility": round(float(r["volatility"]), 4),
+         "prev_close": round(float(r["last_close"]), 2), "ma200": round(float(r["ma200"]), 2),
+         "above_200d_ma": bool(r["uptrend"])}
+    if pd.notna(r["elig_rank"]):
+        m.update({"eligible_rank": int(r["elig_rank"]), "buy_rank_limit": config.N_HOLDINGS,
+                  "sell_buffer_rank": config.BUFFER_RANK})
+    if pd.notna(r.get("short_rank")):
+        m.update({"short_rank": int(r["short_rank"]), "short_rank_limit": config.N_SHORTS,
+                  "cover_buffer_rank": config.SHORT_BUFFER_RANK})
+    return m
 
 
 def _plan_rebalance(pos, hist, today, nav, members):
     scores = score_universe(hist, members)
-    selected, reasons = select(scores, held=pos.keys())
-    scale, est_vol = exposure_scale(hist, selected)
-    tw = config.target_weight() * scale
-    orders = []
+    longs, long_reasons = select(scores, held=[t for t, p in pos.items() if p["shares"] > 0])
+    shorts, short_reasons = ([], {})
+    if config.long_short():
+        shorts, short_reasons = select_shorts(
+            scores, held=[t for t, p in pos.items() if p["shares"] < 0 and t != config.BENCHMARK])
+
+    # target weights; a provisional hedge is included only to estimate the book's volatility
+    tw, sw = config.target_weight(), config.short_weight()
+    stock_target = {t: tw for t in longs} | {t: -sw for t in shorts}
+    net_pre = tw * len(longs) - sw * len(shorts)
+    hedging = config.long_short() and config.USE_INDEX_HEDGE
+    provisional = dict(stock_target)
+    if hedging and net_pre > config.NET_MAX:
+        provisional[config.BENCHMARK] = -(net_pre - config.NET_MAX)
+    scale, est_vol = exposure_scale(hist, provisional)
+    stock_target = {t: w * scale for t, w in stock_target.items()}
+
+    book = {"exposure_scale": round(scale, 3)}
+    if config.USE_VOL_TARGET:
+        book.update({"vol_target": config.TARGET_VOL, "book_vol_estimate": round(est_vol, 4)})
+
+    orders, planned = [], {}
+    # close stocks that are no longer wanted (or would flip side)
     for t, p in pos.items():
-        if t not in selected:
-            orders.append(_order(t, "SELL", p["shares"], "exit", {
-                **_metrics(scores, t),
-                "reason": reasons.get(t, "it is no longer in the universe or lacks enough price history"),
+        if t == config.BENCHMARK:
+            continue
+        w = stock_target.get(t)
+        if w is None or (w > 0) != (p["shares"] > 0):
+            if p["shares"] > 0:
+                rule, reason = "exit_long", long_reasons.get(t, "it left the index or lacks enough price history")
+            else:
+                rule, reason = "cover_short", short_reasons.get(t, "it left the index or lacks enough price history")
+            orders.append(_order(t, -p["shares"], p["shares"], rule, {
+                **_metrics(scores, t), "reason": reason,
                 "weight_before": round(p["shares"] * today[t] / nav, 4)}))
-    for t in selected:
-        price = today[t]
-        target_sh = math.floor(tw * nav / price)
-        cur = pos[t]["shares"] if t in pos else 0
+    # open or resize the stocks in the target book; record where each will actually end up
+    for t, w in stock_target.items():
+        price = float(today[t])
+        target_sh = int(math.trunc(w * nav / price))
+        cur = pos[t]["shares"] if t in pos and (pos[t]["shares"] > 0) == (w > 0) else 0
         cur_w = cur * price / nav
-        base = {**_metrics(scores, t), "target_weight": round(tw, 4), "weight_before": round(cur_w, 4)}
-        if config.USE_VOL_TARGET:
-            base.update({"vol_target": config.TARGET_VOL, "portfolio_vol_estimate": round(est_vol, 4),
-                         "exposure_scale": round(scale, 3)})
+        facts = {**_metrics(scores, t), **book, "target_weight": round(w, 4), "weight_before": round(cur_w, 4)}
+        rule = "new_long" if w > 0 else "new_short"
         if cur == 0:
-            orders.append(_order(t, "BUY", target_sh, "new_position", base))
-        elif abs(cur_w - tw) > config.TRADE_THRESHOLD and target_sh != cur:
-            side = "BUY" if target_sh > cur else "SELL"
-            orders.append(_order(t, side, abs(target_sh - cur), "resize", base))
-    return orders, scores, scale
+            orders.append(_order(t, target_sh, 0, rule, facts))
+            planned[t] = target_sh * price / nav
+        elif abs(cur_w - w) > config.TRADE_THRESHOLD and target_sh != cur:
+            orders.append(_order(t, target_sh - cur, cur, "resize", facts))
+            planned[t] = target_sh * price / nav
+        else:
+            planned[t] = cur_w
+
+    # size the index hedge from the book as it will actually stand after these trades
+    planned_long = sum(w for w in planned.values() if w > 0)
+    planned_short = -sum(w for w in planned.values() if w < 0)
+    net_planned = planned_long - planned_short
+    hedge_w = max(0.0, net_planned - config.NET_MAX) if hedging else 0.0
+    xp = float(today[config.BENCHMARK])
+    cur_h = pos[config.BENCHMARK]["shares"] if config.BENCHMARK in pos else 0
+    target_h = -int(math.trunc(hedge_w * nav / xp))
+    hedge_facts = {**book, "planned_long_exposure": round(planned_long, 4),
+                   "planned_short_exposure": round(planned_short + hedge_w, 4),
+                   "net_exposure_before_hedge": round(net_planned, 4), "net_exposure_limit": config.NET_MAX,
+                   "hedge_weight": round(-hedge_w, 4), "target_weight": round(-hedge_w, 4),
+                   "weight_before": round(cur_h * xp / nav, 4)}
+    if target_h == 0 and cur_h:
+        orders.append(_order(config.BENCHMARK, -cur_h, cur_h, "hedge",
+                             {**hedge_facts, "reason": "net exposure is now within its limit without a hedge"}))
+    elif target_h != cur_h and abs(target_h - cur_h) * xp / nav > 0.005:
+        orders.append(_order(config.BENCHMARK, target_h - cur_h, cur_h, "hedge", hedge_facts))
+    return orders, scale
 
 
 def _plan_risk(pos, hist, today, nav_now, cash, scale=1.0):
     """Daily checks, decided on YESTERDAY's closes, filled at today's close."""
-    tw = config.target_weight() * scale
+    tw, sw = config.target_weight() * scale, config.short_weight() * scale
     y_nav = cash + sum(p["shares"] * hist[t].ffill().iloc[-1] for t, p in pos.items())
     orders = []
     for t, p in pos.items():
+        if t == config.BENCHMARK:
+            continue                                        # the hedge only changes at rebalances
         y = float(hist[t].ffill().iloc[-1])
-        peak = float(p["peak_close"])
-        drop = 1 - y / peak
-        if config.USE_TRAILING_STOP and drop >= config.TRAILING_STOP:
-            orders.append(_order(t, "SELL", p["shares"], "trailing_stop", {
-                "peak_close_since_purchase": round(peak, 2), "prev_close": round(y, 2),
-                "drop_from_peak": round(drop, 4), "stop_level": config.TRAILING_STOP,
-                "weight_before": round(p["shares"] * today[t] / nav_now, 4)}))
-            continue
+        best = float(p["peak_close"])
         y_w = p["shares"] * y / y_nav
-        if y_w > config.TRIM_TRIGGER:
-            keep = math.floor(tw * nav_now / today[t])
-            orders.append(_order(t, "SELL", p["shares"] - keep, "trim", {
-                "weight_before": round(y_w, 4), "trim_trigger": config.TRIM_TRIGGER,
-                "target_weight": round(tw, 4)}))
+        if p["shares"] > 0:
+            drop = 1 - y / best
+            if config.USE_TRAILING_STOP and drop >= config.TRAILING_STOP:
+                orders.append(_order(t, -p["shares"], p["shares"], "trailing_stop", {
+                    "peak_close_since_purchase": round(best, 2), "prev_close": round(y, 2),
+                    "drop_from_peak": round(drop, 4), "stop_level": config.TRAILING_STOP,
+                    "weight_before": round(p["shares"] * today[t] / nav_now, 4)}))
+            elif y_w > config.TRIM_TRIGGER:
+                keep = math.floor(tw * nav_now / today[t])
+                orders.append(_order(t, keep - p["shares"], p["shares"], "trim", {
+                    "weight_before": round(y_w, 4), "trim_trigger": config.TRIM_TRIGGER,
+                    "target_weight": round(tw, 4)}))
+        else:
+            rise = y / best - 1
+            if rise >= config.SHORT_STOP:
+                orders.append(_order(t, -p["shares"], p["shares"], "short_stop", {
+                    "low_close_since_short": round(best, 2), "prev_close": round(y, 2),
+                    "rise_from_low": round(rise, 4), "stop_level": config.SHORT_STOP,
+                    "weight_before": round(y_w, 4)}))
+            elif -y_w > config.SHORT_TRIM:
+                keep = -math.floor(sw * nav_now / today[t])
+                orders.append(_order(t, keep - p["shares"], p["shares"], "short_trim", {
+                    "weight_before": round(y_w, 4), "short_trim_limit": config.SHORT_TRIM,
+                    "target_weight": round(-sw, 4)}))
     return orders
 
 
-def _order(t, side, shares, rule, facts):
-    return {"ticker": t, "side": side, "shares": int(shares), "rule": rule,
-            "facts": {"ticker": t, "sector": sector_of(t), "side": side, "rule": rule,
-                      "rule_description": RULE_TEXT[rule], **facts}}
+def _order(t, delta, current, rule, facts):
+    """delta = change in signed shares (+ buys, - sells); current = signed shares before."""
+    delta = int(delta)
+    long_side = (current + delta > 0) if current == 0 else (current > 0)
+    action = ACTION[(1 if delta > 0 else -1, long_side)]
+    return {"ticker": t, "delta": delta, "action": action, "rule": rule,
+            "facts": {"ticker": t, "sector": sector(t), "action": action, "side": action,
+                      "position": "hedge" if t == config.BENCHMARK else ("long" if long_side else "short"),
+                      "rule": rule, "rule_description": RULE_TEXT[rule], **facts}}
 
 
 # ---------------------------------------------------------------- execution
 def _execute(ledger: Ledger, orders, today, nav, d):
+    """Sells and short sales first (they raise cash), then covers, then long buys."""
     cost_rate = config.COST_BPS / 10_000
     done = []
-    sells = [o for o in orders if o["side"] == "SELL" and o["shares"] > 0]
-    buys = sorted((o for o in orders if o["side"] == "BUY" and o["shares"] > 0),
-                  key=lambda o: o["facts"].get("rank", 999))
-    for o in sells:
+    first = [o for o in orders if o["delta"] < 0]
+    covers = [o for o in orders if o["delta"] > 0 and o["action"] == "COVER"]
+    buys = sorted((o for o in orders if o["delta"] > 0 and o["action"] == "BUY"),
+                  key=lambda o: o["facts"].get("eligible_rank", 999))
+    for o in first + covers + buys:
         t = o["ticker"]
         px = float(today[t])
-        p = ledger.positions()[t]
-        sh = min(o["shares"], p["shares"])
-        value = sh * px
-        cost = value * cost_rate
-        ledger.cash = ledger.cash + value - cost
-        ledger.upsert_position(t, p["shares"] - sh, p["avg_cost"], p["entry_date"], p["peak_close"])
-        if p["avg_cost"]:
-            o["facts"]["realized_return_on_sold_shares"] = round(px / p["avg_cost"] - 1, 4)
-        done.append(_record(ledger, o, sh, px, value, cost, d))
-    for o in buys:
-        t = o["ticker"]
-        px = float(today[t])
-        spendable = ledger.cash - config.MIN_CASH * nav
-        affordable = math.floor(max(spendable, 0) / (px * (1 + cost_rate)))
-        sh = min(o["shares"], affordable)
-        if sh <= 0:
-            continue
-        value = sh * px
-        cost = value * cost_rate
-        ledger.cash = ledger.cash - value - cost
         p = ledger.positions().get(t)
-        if p:
-            new_sh = p["shares"] + sh
-            avg = (p["shares"] * p["avg_cost"] + value) / new_sh
-            ledger.upsert_position(t, new_sh, avg, p["entry_date"], max(p["peak_close"], px))
+        cur = p["shares"] if p else 0
+        delta = o["delta"]
+        if o["action"] in ("SELL", "COVER"):                 # closing trades never flip the side
+            delta = max(delta, -cur) if cur > 0 else min(delta, -cur)
+        if o["action"] == "BUY":                             # long buys must leave the cash buffer
+            spendable = ledger.cash - config.MIN_CASH * nav
+            delta = min(delta, math.floor(max(spendable, 0) / (px * (1 + cost_rate))))
+            if delta < o["delta"]:
+                o["facts"]["note"] = f"order cut from {o['delta']} to {delta} shares by the 2% minimum-cash rule"
+        if delta == 0:
+            continue
+        value = abs(delta) * px
+        cost = value * cost_rate
+        ledger.cash = ledger.cash - delta * px - cost
+        new = cur + delta
+        if p and abs(new) > abs(cur):                        # adding to the same side: average in
+            avg = (abs(cur) * p["avg_cost"] + value) / abs(new)
+            best = max(p["peak_close"], px) if new > 0 else min(p["peak_close"], px)
+            ledger.upsert_position(t, new, avg, p["entry_date"], best)
+        elif p:
+            if p["avg_cost"]:
+                r = px / p["avg_cost"] - 1
+                o["facts"]["realized_return"] = round(r if cur > 0 else -r, 4)
+            ledger.upsert_position(t, new, p["avg_cost"], p["entry_date"], p["peak_close"])
         else:
-            ledger.upsert_position(t, sh, px, d, px)
-        if sh < o["shares"]:
-            o["facts"]["note"] = f"order cut from {o['shares']} to {sh} shares by the 2% minimum-cash rule"
-        done.append(_record(ledger, o, sh, px, value, cost, d))
+            ledger.upsert_position(t, new, px, d, px)
+        done.append(_record(ledger, o, abs(delta), px, value, cost, d))
     return done
 
 
@@ -228,7 +325,7 @@ def _record(ledger, o, sh, px, value, cost, d):
     o["shares"] = sh
     o["facts"].update({"date": d, "shares": sh, "fill_price": round(px, 2),
                        "trade_value": round(value, 2), "trading_cost": round(cost, 2)})
-    tid = ledger.add_trade({"date": d, "ticker": o["ticker"], "side": o["side"], "shares": sh,
+    tid = ledger.add_trade({"date": d, "ticker": o["ticker"], "side": o["action"], "shares": sh,
                             "price": px, "value": value, "cost": cost, "rule": o["rule"],
                             "facts": o["facts"]})
     return tid, o

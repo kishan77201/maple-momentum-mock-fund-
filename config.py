@@ -6,10 +6,12 @@ rule-change table (date, old value, new value, reason).
 import os
 
 # --- Fund ---------------------------------------------------------------
-FUND_NAME = "Maple Momentum Paper Fund"
+FUND_NAME = "Maple Momentum Long/Short"
+STRATEGY = "long_short"             # "long_short" (hedge fund) or "long_only" (the original design)
 START_CAPITAL = 500_000.00          # C$, paper money
-LIVE_START = "2027-01-04"           # first trading day of the live track record; the
-                                    # daily job does nothing before this date
+BETA_START = "2026-12-01"           # beta: a labelled shakedown run on real prices, kept in beta.db
+LIVE_START = "2027-01-04"           # official track record starts here, fresh, in fund.db
+BETA_DB = os.environ.get("FUND_BETA_DB", "beta.db")
 BENCHMARK = "XIU.TO"              # iShares S&P/TSX 60 Index ETF (primary benchmark)
 EXTRA_BENCHMARKS = ["FCCM.NE"]      # Fidelity Canadian Momentum ETF, listed on Cboe Canada (Yahoo ".NE")
 # An equal-weight TSX 60 index is also computed from the universe's own prices, to
@@ -25,6 +27,24 @@ VOL_LOOKBACK = 252                  # days used for volatility
 TREND_MA = 200                      # trend filter: close > 200-day average
 MIN_HISTORY = 253                   # days of history needed to be scored
 
+# --- Short book (long_short only) ----------------------------------------
+N_SHORTS = 14                       # short the 14 weakest stocks that are below their 200-day average
+SHORT_BUFFER_RANK = 21              # short at short-rank <= 14; cover once it improves past rank 21
+SHORT_BOOK = 0.70                   # target short exposure, as a share of NAV (5% per short)
+SHORT_SECTOR_CAP = 0.30             # max short exposure per GICS sector
+SHORT_STOP = 0.20                   # squeeze stop: cover if the close rises 20% above the lowest
+                                    # close since shorting (momentum crashes come from short squeezes)
+SHORT_TRIM = 0.08                   # cover back to target if a short grows above 8% of NAV
+BORROW_COST = 0.01                  # annual stock-borrow fee on short market value (TSX 60 large caps)
+
+# --- Net exposure hedge (long_short only) --------------------------------
+USE_INDEX_HEDGE = True              # short XIU to keep net exposure at or below NET_MAX
+NET_MAX = 0.50                      # long minus short (incl. hedge), as a share of NAV
+
+# --- Mock hedge-fund fees (reporting only; NAV is shown gross and net) ---
+MOCK_MGMT_FEE = 0.02                # 2% a year on NAV, accrued daily
+MOCK_PERF_FEE = 0.20                # 20% of gains above the high-water mark, crystallized each year end
+
 # --- Portfolio construction & risk limits --------------------------------
 INVESTED_FRACTION = 0.98            # 98% invested, 2% cash buffer
 MAX_POSITION = 0.10                 # max target weight per stock
@@ -37,12 +57,12 @@ USE_TRAILING_STOP = False           # OFF at launch (decided 2026-11-29). Real-p
 TRAILING_STOP = 0.15                # sell if close falls 15% below peak since purchase
 TRADE_THRESHOLD = 0.01              # resize only if >1 percentage point off target
 
-# Portfolio-level volatility targeting (Barroso & Santa-Clara 2015). TEST ONLY until
-# `run.py compare` shows it helps: at each rebalance, if the selected portfolio's
-# recent volatility is above TARGET_VOL, every position is scaled down and the
-# rest stays in cash. Never scales above normal size (no leverage).
-USE_VOL_TARGET = False
-TARGET_VOL = 0.12                   # annualized
+# Portfolio-level volatility targeting (Barroso & Santa-Clara 2015): at each rebalance,
+# if the whole book's recent volatility (longs, shorts and hedge together) is above
+# TARGET_VOL, every position is scaled down. Never scales above normal size.
+# Research supports this most strongly for long/short momentum.
+USE_VOL_TARGET = True
+TARGET_VOL = 0.10                   # annualized
 VOL_TARGET_LOOKBACK = 126           # ~6 months of daily returns
 
 # --- Execution ----------------------------------------------------------
@@ -60,5 +80,14 @@ LLM_MODEL = os.environ.get("FUND_LLM_MODEL", "claude-haiku-5-5")
 
 
 def target_weight() -> float:
-    """Equal weight per slot, never above the position cap."""
+    """Equal weight per long slot, never above the position cap."""
     return min(INVESTED_FRACTION / N_HOLDINGS, MAX_POSITION)
+
+
+def short_weight() -> float:
+    """Equal weight per short slot (as a positive number)."""
+    return SHORT_BOOK / N_SHORTS if N_SHORTS else 0.0
+
+
+def long_short() -> bool:
+    return STRATEGY == "long_short"

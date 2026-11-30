@@ -1,5 +1,6 @@
 """Run with:  python -m pytest -q
 Uses synthetic demo prices, so it needs no internet."""
+import json
 import os
 import sys
 
@@ -15,7 +16,7 @@ from data import demo_prices  # noqa: E402
 from engine import run_day  # noqa: E402
 from ledger import Ledger  # noqa: E402
 from rationale import template  # noqa: E402
-from strategy import select  # noqa: E402
+from strategy import select, select_shorts  # noqa: E402
 
 PRICES = demo_prices(end="2024-12-31")
 
@@ -57,13 +58,48 @@ def test_every_trade_has_a_rationale(tmp_path):
 
 
 # ---------------------------------------------------------------- limits
-def test_position_count_and_sector_cap(tmp_path):
+def test_position_counts_and_sector_caps(tmp_path):
     led = backtest(tmp_path)
     h = q(led, "SELECT * FROM holdings_daily")
-    assert h.groupby("date")["ticker"].count().max() <= config.N_HOLDINGS
-    rebal = q(led, "SELECT DISTINCT date FROM trades WHERE rule IN ('new_position','exit')")["date"]
-    sec = h[h["date"].isin(rebal)].groupby(["date", "sector"])["weight"].sum()
-    assert sec.max() <= config.SECTOR_CAP + 4 * config.TRADE_THRESHOLD
+    stocks = h[h["ticker"] != config.BENCHMARK]
+    assert stocks[stocks["shares"] > 0].groupby("date")["ticker"].count().max() <= config.N_HOLDINGS
+    assert stocks[stocks["shares"] < 0].groupby("date")["ticker"].count().max() <= config.N_SHORTS
+    rebal = q(led, "SELECT DISTINCT date FROM trades WHERE rule IN ('new_long','exit_long','new_short')")["date"]
+    r = stocks[stocks["date"].isin(rebal)]
+    longs = r[r["weight"] > 0].groupby(["date", "sector"])["weight"].sum()
+    shorts = -r[r["weight"] < 0].groupby(["date", "sector"])["weight"].sum()
+    assert longs.max() <= config.SECTOR_CAP + 4 * config.TRADE_THRESHOLD
+    assert shorts.max() <= config.SHORT_SECTOR_CAP + 6 * config.TRADE_THRESHOLD
+
+
+def test_shorts_only_open_on_downtrends_and_never_overlap_longs(tmp_path):
+    led = backtest(tmp_path)
+    tr = q(led, "SELECT facts FROM trades WHERE rule='new_short'")
+    assert len(tr) > 0
+    assert all(json.loads(f)["above_200d_ma"] is False for f in tr["facts"])
+    h = q(led, "SELECT date, ticker, shares FROM holdings_daily")
+    assert h.groupby(["date", "ticker"]).size().max() == 1          # one signed position per name
+
+
+def test_net_exposure_within_limit_after_rebalance(tmp_path):
+    led = backtest(tmp_path, NET_MAX=0.10)
+    h = q(led, "SELECT * FROM holdings_daily")
+    nav = q(led, "SELECT date, nav FROM nav").set_index("date")["nav"]
+    rebal = q(led, "SELECT DISTINCT date FROM trades WHERE rule IN ('new_long','new_short','hedge')")["date"]
+    net = h[h["date"].isin(rebal)].groupby("date")["value"].sum() / nav
+    assert net.dropna().max() <= 0.10 + 0.06                         # whole-share rounding and resize tolerance
+
+
+def test_borrow_fees_and_short_squeeze_stop(tmp_path):
+    led = backtest(tmp_path, SHORT_STOP=0.05)
+    assert q(led, "SELECT SUM(amount) a FROM fees_daily WHERE kind='borrow'")["a"][0] > 0
+    stops = q(led, "SELECT side FROM trades WHERE rule='short_stop'")
+    assert len(stops) > 0 and set(stops["side"]) == {"COVER"}
+
+
+def test_long_only_mode_has_no_shorts(tmp_path):
+    led = backtest(tmp_path, STRATEGY="long_only", USE_VOL_TARGET=False)
+    assert (q(led, "SELECT shares FROM holdings_daily")["shares"] > 0).all()
 
 
 def test_stop_switch_off_means_no_stop_trades(tmp_path):
@@ -72,10 +108,12 @@ def test_stop_switch_off_means_no_stop_trades(tmp_path):
 
 
 def test_vol_target_never_levers_up(tmp_path):
-    led = backtest(tmp_path, USE_VOL_TARGET=True, TARGET_VOL=0.05)
-    nav = q(led, "SELECT * FROM nav")
-    assert (nav["invested"] / nav["nav"]).max() <= config.INVESTED_FRACTION + 0.05
-    assert float(led.get("exposure_scale")) <= 1.0
+    led = backtest(tmp_path, USE_VOL_TARGET=True, TARGET_VOL=0.02)
+    h = q(led, "SELECT * FROM holdings_daily")
+    nav = q(led, "SELECT date, nav FROM nav").set_index("date")["nav"]
+    gross = h.assign(a=h["value"].abs()).groupby("date")["a"].sum() / nav
+    assert gross.dropna().max() <= config.INVESTED_FRACTION + config.SHORT_BOOK + 0.1
+    assert float(led.get("exposure_scale")) < 1.0                    # a 2% target must scale the book down
 
 
 # ---------------------------------------------------------------- no look-ahead
@@ -90,7 +128,7 @@ def test_decisions_ignore_todays_prices(tmp_path):
     for i, px in enumerate([PRICES, shocked]):
         led = Ledger(str(tmp_path / f"la{i}.db"))
         run_day(led, px, day, explain)
-        picks.append(set(q(led, "SELECT ticker FROM trades WHERE side='BUY'")["ticker"]))
+        picks.append(set(q(led, "SELECT ticker || side AS k FROM trades")["k"]))
     assert picks[0] == picks[1]
 
 
@@ -136,3 +174,17 @@ def test_members_on_respects_dates(tmp_path, monkeypatch):
         assert set(universe.members_on("2021-06-01")) == {"BBB.TO"}
     finally:
         universe._history.cache_clear()
+
+
+def test_short_selection_buffer_and_trend():
+    s = _scores()
+    s["uptrend"] = False
+    s["elig_rank"] = np.nan
+    s["short_rank"] = range(1, len(s) + 1)
+    sel, reasons = select_shorts(s, held={"T20", "T25"})
+    assert "T20" in sel                                       # short rank 20 <= cover buffer 21: kept
+    assert "T25" not in sel and "cover buffer" in reasons["T25"]
+    assert len(sel) == config.N_SHORTS
+    s.loc["T20", "uptrend"] = True
+    sel, reasons = select_shorts(s, held={"T20"})
+    assert "T20" not in sel and "200-day" in reasons["T20"]

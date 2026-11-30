@@ -44,6 +44,10 @@ def score_universe(hist: pd.DataFrame, members: dict[str, str] | None = None) ->
     df["elig_rank"] = np.nan
     up = df.index[df["uptrend"]]
     df.loc[up, "elig_rank"] = np.arange(1, len(up) + 1)
+    # rank among short candidates (below the 200-day average), weakest = 1
+    df["short_rank"] = np.nan
+    down = df.index[~df["uptrend"]][::-1]
+    df.loc[down, "short_rank"] = np.arange(1, len(down) + 1)
     return df
 
 
@@ -99,16 +103,62 @@ def select(scores: pd.DataFrame, held=()) -> tuple[list[str], dict[str, str]]:
     return selected, reasons
 
 
-def exposure_scale(hist: pd.DataFrame, selected: list[str]) -> tuple[float, float]:
+def select_shorts(scores: pd.DataFrame, held=()) -> tuple[list[str], dict[str, str]]:
+    """The short book: the weakest stocks that are below their 200-day average.
+
+    Mirror image of `select`: current shorts stay while they remain in a downtrend
+    and within the SHORT_BUFFER_RANK weakest; open slots go to the weakest new names,
+    subject to the short-side sector cap.
+    """
+    held = set(held)
+    sw = config.short_weight()
+    cand = scores[~scores["uptrend"]].sort_values("short_rank")
+    selected, reasons, sector_w = [], {}, {}
+
+    def try_add(tkr, row) -> bool:
+        sec = row["sector"]
+        if sector_w.get(sec, 0.0) + sw > config.SHORT_SECTOR_CAP + 1e-9:
+            reasons[tkr] = f"{sec} was already at the {config.SHORT_SECTOR_CAP:.0%} short-side sector cap"
+            return False
+        selected.append(tkr)
+        sector_w[sec] = sector_w.get(sec, 0.0) + sw
+        return True
+
+    for tkr, row in cand.iterrows():
+        if tkr in held and row["short_rank"] <= config.SHORT_BUFFER_RANK and len(selected) < config.N_SHORTS:
+            try_add(tkr, row)
+    for tkr, row in cand.iterrows():
+        if len(selected) >= config.N_SHORTS:
+            break
+        if tkr in held or tkr in selected or tkr in reasons:
+            continue
+        try_add(tkr, row)
+    for tkr in held:
+        if tkr in selected or tkr in reasons:
+            continue
+        if tkr not in scores.index:
+            reasons[tkr] = "it left the index or lacks enough price history"
+        elif scores.loc[tkr, "uptrend"]:
+            reasons[tkr] = "it climbed back above its 200-day moving average, so the downtrend that justified the short is over"
+        else:
+            reasons[tkr] = (f"it improved to #{int(scores.loc[tkr, 'short_rank'])} among short candidates, "
+                            f"past the #{config.SHORT_BUFFER_RANK} cover buffer")
+    return selected, reasons
+
+
+def exposure_scale(hist: pd.DataFrame, weights: dict[str, float]) -> tuple[float, float]:
     """(scale, estimated vol) for portfolio-level volatility targeting.
 
-    Estimated vol = annualized volatility of an equal-weight portfolio of the
-    selected stocks over the lookback. Scale = min(1, TARGET_VOL / vol).
+    `weights` are signed target weights (longs +, shorts and hedge -). The estimate is
+    the annualized volatility of that whole book over the lookback, using only past
+    prices. Scale = min(1, TARGET_VOL / vol): it can shrink the book, never lever it.
     """
-    if not config.USE_VOL_TARGET or not selected:
+    if not config.USE_VOL_TARGET or not weights:
         return 1.0, float("nan")
-    r = hist[selected].pct_change().iloc[-config.VOL_TARGET_LOOKBACK:].mean(axis=1).dropna()
+    tick = [t for t in weights if t in hist]
+    r = hist[tick].pct_change().iloc[-config.VOL_TARGET_LOOKBACK:].fillna(0.0)
     if len(r) < 20:
         return 1.0, float("nan")
-    vol = float(r.std() * np.sqrt(252))
+    port = r.mul(pd.Series({t: weights[t] for t in tick})).sum(axis=1)
+    vol = float(port.std() * np.sqrt(252))
     return (min(1.0, config.TARGET_VOL / vol) if vol > 0 else 1.0), vol

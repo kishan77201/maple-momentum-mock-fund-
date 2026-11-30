@@ -15,7 +15,8 @@ CREATE TABLE IF NOT EXISTS trades (
     facts TEXT, rationale TEXT);
 CREATE TABLE IF NOT EXISTS nav (
     date TEXT PRIMARY KEY, nav REAL, cash REAL, invested REAL, benchmark REAL);
-CREATE TABLE IF NOT EXISTS pnl_daily (date TEXT, ticker TEXT, pnl REAL);
+CREATE TABLE IF NOT EXISTS pnl_daily (date TEXT, ticker TEXT, pnl REAL, book TEXT);
+CREATE TABLE IF NOT EXISTS fees_daily (date TEXT, kind TEXT, amount REAL);
 CREATE TABLE IF NOT EXISTS bench_daily (date TEXT, name TEXT, value REAL);
 CREATE TABLE IF NOT EXISTS sector_bench_daily (date TEXT, sector TEXT, weight REAL, ret REAL);
 CREATE TABLE IF NOT EXISTS holdings_daily (
@@ -50,15 +51,16 @@ class Ledger:
         return {r["ticker"]: r for r in self.db.execute("SELECT * FROM positions")}
 
     def upsert_position(self, ticker, shares, avg_cost, entry_date, peak):
-        if shares <= 0:
+        if shares == 0:
             self.db.execute("DELETE FROM positions WHERE ticker=?", (ticker,))
         else:
             self.db.execute("INSERT OR REPLACE INTO positions VALUES (?,?,?,?,?)",
                             (ticker, shares, avg_cost, entry_date, peak))
 
     def update_peak(self, ticker, close):
-        self.db.execute("UPDATE positions SET peak_close=MAX(peak_close, ?) WHERE ticker=?",
-                        (close, ticker))
+        """Track the most favourable close since entry: the high for longs, the low for shorts."""
+        self.db.execute("UPDATE positions SET peak_close = CASE WHEN shares > 0 THEN MAX(peak_close, ?) "
+                        "ELSE MIN(peak_close, ?) END WHERE ticker=?", (close, close, ticker))
 
     # --- records ---
     def add_trade(self, t: dict) -> int:
@@ -75,8 +77,11 @@ class Ledger:
     def add_nav(self, date, nav, cash, invested, bench):
         self.db.execute("INSERT INTO nav VALUES (?,?,?,?,?)", (date, nav, cash, invested, bench))
 
-    def add_pnl(self, date, ticker, pnl):
-        self.db.execute("INSERT INTO pnl_daily VALUES (?,?,?)", (date, ticker, pnl))
+    def add_pnl(self, date, ticker, pnl, book="Long"):
+        self.db.execute("INSERT INTO pnl_daily VALUES (?,?,?,?)", (date, ticker, pnl, book))
+
+    def add_fee(self, date, kind, amount):
+        self.db.execute("INSERT INTO fees_daily VALUES (?,?,?)", (date, kind, amount))
 
     def add_holding(self, date, ticker, shares, close, value, weight, sector):
         self.db.execute("INSERT INTO holdings_daily VALUES (?,?,?,?,?,?,?)",
