@@ -55,6 +55,30 @@ def test_realized_gains_and_workbook(db, tmp_path):
     from openpyxl import load_workbook
     wb = load_workbook(path)
     assert wb.sheetnames == ["Balance Sheet", "Income Statement", "Changes in Net Assets", "Cash Flows",
-                             "By Strategy", "Schedule of Investments", "Checks", "Notes"]
+                             "By Strategy", "Schedule of Investments", "Trial Balance", "Journal Entries", "Checks", "Notes"]
     assert wb["Balance Sheet"]["B17"].value == "=B9-B15"
     assert wb["Changes in Net Assets"]["B7"].value == "='Income Statement'!B22"
+
+
+@pytest.mark.parametrize("month", ["2023-02", "2023-03", "2023-04"])
+def test_journal_balances_and_ties_to_balance_sheet(db, month):
+    import journal
+    con = sqlite3.connect(db)
+    f = statements.figures(con, month)
+    opening = journal.opening_entry(con, f"{month}-01")
+    es = ([opening] if opening else []) + journal.entries(con, f"{month}-01", f["d1"])
+    for e in es:                                                         # every entry balances
+        assert sum(ln["dr"] for ln in e["lines"]) == pytest.approx(sum(ln["cr"] for ln in e["lines"]), abs=0.005)
+    b = journal.balances(es)
+    p = f["pos_now"]
+    assert b["1000"] == pytest.approx(p["cash"], abs=1)
+    assert b["1100"] == pytest.approx(p["long"], abs=1)
+    assert -b["2000"] == pytest.approx(-p["short"], abs=1)
+    equity = -sum(b[a] for a, (_, k) in journal.ACCOUNTS.items() if k in ("Equity", "Income", "Expense"))
+    assert equity == pytest.approx(p["nav"], abs=1)
+
+
+def test_journal_page(db):
+    import journal
+    html = journal.page_body(db, "live")
+    assert "Trial balance" in html and "debits = credits" in html and "<details open>" in html

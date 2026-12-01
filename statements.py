@@ -346,7 +346,71 @@ def build(f: dict, path: str, phase: str) -> str:
         sch.cell(row=rr, column=7, value=f"=F{rr}/'Balance Sheet'!$B$17").number_format = PCT
     sch.freeze_panes = "A6"
 
-    # 7. Checks ---------------------------------------------------------
+    # 7. Trial balance and journal entries -------------------------------
+    import journal
+    tb = sheet("Trial Balance", "Trial balance", f"As at {end}, before closing income and expenses into net assets, "
+               "in Canadian dollars")
+    jn = sheet("Journal Entries", "Journal entries", f"{period[0].upper() + period[1:]}: every trade, fee, interest "
+               "payment, simulated desk result and daily fair-value adjustment, in double entry")
+    header(jn, 5, ["Entry", "Date", "Account", "Account name", "Debit", "Credit", "Description", "Strategy"])
+    for col, w in zip("ABCDEFGH", (16, 11, 9, 38, 15, 15, 62, 22)):
+        jn.column_dimensions[col].width = w
+    r = 6
+    for e in f.get("journal", []):
+        for ln in e["lines"]:
+            vals = [e["no"], e["date"], int(ln["acct"]), ln["name"], ln["dr"] or None, ln["cr"] or None,
+                    e["memo"], e["strategy"]]
+            for j, v in enumerate(vals):
+                c = jn.cell(row=r, column=j + 1, value=v)
+                c.font = font(color=BLUE if j in (4, 5) else "000000")
+                if j in (4, 5):
+                    c.number_format = NUM
+            r += 1
+    jlast = max(r - 1, 6)
+    jn.cell(row=r + 1, column=4, value="Totals").font = font(bold=True)
+    for j, col in ((5, "E"), (6, "F")):
+        c = jn.cell(row=r + 1, column=j, value=f"=SUM({col}6:{col}{jlast})")
+        c.font, c.number_format, c.border = font(bold=True), NUM, Border(top=thin)
+    jn.cell(row=r + 2, column=4, value="Debits minus credits (must be 0)").font = font(bold=True)
+    c = jn.cell(row=r + 2, column=5, value=f"=ROUND(E{r + 1}-F{r + 1},2)")
+    c.font, c.number_format = font(bold=True), NUM
+    jtot = r + 1
+    jn.freeze_panes = "A6"
+
+    header(tb, 5, ["Account", "Name", "Type", "Debit", "Credit"])
+    tb.column_dimensions["A"].width = 10
+    tb.column_dimensions["B"].width = 46
+    tb.column_dimensions["C"].width = 12
+    tb_row = {}
+    for i, (code, (name, kind)) in enumerate(journal.ACCOUNTS.items()):
+        rr = 6 + i
+        tb_row[code] = rr
+        tb.cell(row=rr, column=1, value=int(code)).font = font()
+        tb.cell(row=rr, column=2, value=name).font = font()
+        tb.cell(row=rr, column=3, value=kind).font = font()
+        net = (f"SUMIF('Journal Entries'!$C$6:$C${jlast},$A{rr},'Journal Entries'!$E$6:$E${jlast})"
+               f"-SUMIF('Journal Entries'!$C$6:$C${jlast},$A{rr},'Journal Entries'!$F$6:$F${jlast})")
+        tb.cell(row=rr, column=4, value=f"=MAX({net},0)")
+        tb.cell(row=rr, column=5, value=f"=MAX(-({net}),0)")
+        for j in (4, 5):
+            tb.cell(row=rr, column=j).number_format = NUM
+            tb.cell(row=rr, column=j).font = font(color=GREEN)
+    tl = 6 + len(journal.ACCOUNTS)
+    tb.cell(row=tl, column=2, value="Totals").font = font(bold=True)
+    for j, col in ((4, "D"), (5, "E")):
+        c = tb.cell(row=tl, column=j, value=f"=SUM({col}6:{col}{tl - 1})")
+        c.font, c.number_format, c.border = font(bold=True), NUM, Border(top=thin)
+    inc_rows = [tb_row[a] for a, (_, k) in journal.ACCOUNTS.items() if k in ("Income", "Expense")]
+    ni = "+".join(f"(E{x}-D{x})" for x in inc_rows)
+    tb.cell(row=tl + 2, column=2, value="Net income for the period (income less expenses)").font = font(bold=True)
+    c = tb.cell(row=tl + 2, column=5, value=f"={ni}")
+    c.font, c.number_format = font(bold=True), NUM
+    eq = tb_row["3000"]
+    tb.cell(row=tl + 3, column=2, value="Net assets per books (net assets account plus net income)").font = font(bold=True)
+    c = tb.cell(row=tl + 3, column=5, value=f"=E{eq}-D{eq}+E{tl + 2}")
+    c.font, c.number_format = font(bold=True), NUM
+
+    # 8. Checks ---------------------------------------------------------
     ck = sheet("Checks", "Reconciliation checks", "Each difference should be under C$1: the ledger rounds cash to the cent on every transaction")
     header(ck, 5, ["Check", "Statements", "Ledger", "Difference"])
     checks = [("Net assets: balance sheet vs ledger NAV", "='Balance Sheet'!B17", p["nav"]),
@@ -355,12 +419,18 @@ def build(f: dict, path: str, phase: str) -> str:
               ("Cash: cash flow statement vs balance sheet", "='Cash Flows'!B28", "='Balance Sheet'!B8-'Balance Sheet'!B13"),
               ("Investments: schedule vs balance sheet", f"='Schedule of Investments'!F{rl + 3}",
                "='Balance Sheet'!B7-'Balance Sheet'!B12"),
-              ("Strategies: sum of strategy net assets vs balance sheet", f"='By Strategy'!{L(last_col)}17", "='Balance Sheet'!B17")]
+              ("Strategies: sum of strategy net assets vs balance sheet", f"='By Strategy'!{L(last_col)}17", "='Balance Sheet'!B17"),
+              ("Journal: total debits vs total credits", f"='Journal Entries'!E{jtot}", f"='Journal Entries'!F{jtot}"),
+              ("Trial balance: cash vs balance sheet", f"='Trial Balance'!D{tb_row['1000']}-'Trial Balance'!E{tb_row['1000']}",
+               "='Balance Sheet'!B8-'Balance Sheet'!B13"),
+              ("Trial balance: long investments vs balance sheet", f"='Trial Balance'!D{tb_row['1100']}", "='Balance Sheet'!B7"),
+              ("Trial balance: securities sold short vs balance sheet", f"='Trial Balance'!E{tb_row['2000']}", "='Balance Sheet'!B12"),
+              ("Trial balance: net assets per books vs balance sheet", f"='Trial Balance'!E{tl + 3}", "='Balance Sheet'!B17")]
     for i, (lab, a, b) in enumerate(checks):
         rr = 6 + i
         put(ck, rr, lab, [a, b, f"=ROUND(B{rr}-C{rr},2)"])
         ck.cell(row=rr, column=4).font = font(bold=True)
-    put(ck, 13, "All checks pass", [f'=IF(SUMPRODUCT(--(ABS(D6:D11)>=1))=0,"Yes","No")'], bold=True, fmt="@")
+    put(ck, 18, "All checks pass", [f'=IF(SUMPRODUCT(--(ABS(D6:D16)>=1))=0,"Yes","No")'], bold=True, fmt="@")
 
     # Notes ------------------------------------------------------------
     nt = sheet("Notes", "Notes to the financial statements", "Unaudited. Paper fund: no real money is invested.")
@@ -386,11 +456,16 @@ def build(f: dict, path: str, phase: str) -> str:
          + ". Capital is reset to these shares on the first trading day of each quarter (shown as transfers)."),
         ("7. Simulated items", "Event desk results and investor subscriptions come from simulated scenarios and "
          "fictional investors. They are labelled as such and are not real transactions."),
-        ("8. Colour code", "Blue figures come straight from the ledger; black figures are formulas; green figures "
+        ("8. Journal entries", "Every transaction is posted in double entry to a 13-account chart (cash, long "
+         "investments, securities sold short, net assets, three income and six expense accounts). Trades are posted at "
+         "their fill value, and each day's change in market value is a fair-value adjustment, so the trial balance "
+         "agrees with the statement of financial position. Each month opens with balances brought forward, with "
+         "income and expenses closed into net assets."),
+        ("9. Colour code", "Blue figures come straight from the ledger; black figures are formulas; green figures "
          "link to another statement in this workbook."),
     ]
     if f["provisional"]:
-        notes.append(("9. Provisional", "The last day in these statements was marked at the opening price; the "
+        notes.append(("10. Provisional", "The last day in these statements was marked at the opening price; the "
                       "evening run replaces it with the close."))
     for i, (a, b) in enumerate(notes):
         nt.cell(row=5 + i, column=1, value=a).font = font(bold=True)
@@ -428,6 +503,9 @@ def write(db_path: str, month: str, phase: str, out_dir: str | None = None) -> s
         y0 = f"{month[:4]}-01-01"
         r = db.execute("SELECT cash FROM nav WHERE date < ? ORDER BY date DESC LIMIT 1", (y0,)).fetchone()
         f["_ytd_open_cash"] = float(r[0]) if r else 0.0
+        import journal
+        opening = journal.opening_entry(db, f"{month}-01")
+        f["journal"] = ([opening] if opening else []) + journal.entries(db, f"{month}-01", f["d1"])
     finally:
         db.close()
     out_dir = out_dir or os.path.join(config.LETTERS_DIR, "statements", phase)

@@ -150,6 +150,20 @@ def _has_nav(path: str) -> bool:
     return n > 0
 
 
+def _journal_page(path: str | None, phase: str) -> None:
+    """docs/journal.html: the Journal tab (double-entry journal entries and trial balance)."""
+    import journal
+    if path:
+        body = journal.page_body(path, phase)
+    else:
+        body = ("<h1>Journal entries</h1><p class=sub>The fund's double-entry journal and trial balance appear here "
+                "after the first trades.</p>")
+    note = ("Beta: the December 2026 shakedown run on real prices. Results reset on January 4, 2027."
+            if phase == "beta" else "")
+    with open(os.path.join(DOCS, "journal.html"), "w") as fh:
+        fh.write(theme.page("Maple Momentum: journal entries", body, "index.html", "Fund website", beta_note=note))
+
+
 def build(db_path: str = config.DB_PATH) -> str:
     """Publish the live fund if it has started, otherwise the beta, otherwise the pre-launch page."""
     os.makedirs(DOCS, exist_ok=True)
@@ -194,6 +208,7 @@ def build(db_path: str = config.DB_PATH) -> str:
             "event_pnl": float(pd.read_sql("SELECT COALESCE(SUM(pnl),0) AS s FROM pnl_daily WHERE book='Event'",
                                            ledger.db)["s"].iloc[0])})
         ledger.db.close()
+        _journal_page(path, phase)
         if phase == "live":
             data["letters"] = _letters(nav) + _letters(None, beta_letters_dir, "letters/beta", "Beta: ")
         else:
@@ -204,6 +219,8 @@ def build(db_path: str = config.DB_PATH) -> str:
                 "<h1>The beta begins at the market open on December 1, 2026</h1><p class=sub>Long and short "
                 "positions, exposure, every trade with its reason, and performance appear here once the first "
                 "trades are made. The official track record starts on January 4, 2027.</p>"), "index.html", "Fund website"))
+    if not path:
+        _journal_page(None, phase)
     with open(os.path.join(DOCS, "site.json"), "w") as fh:
         json.dump(data, fh)
     import hqbuild

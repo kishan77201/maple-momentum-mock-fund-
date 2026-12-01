@@ -20,6 +20,7 @@ LIBRARY = [
     ("Fund website", "Public site", "Every weekday", "index.html"),
     ("Fund dashboard", "Positions, exposure, trades", "Every weekday", "dashboard.html"),
     ("Monthly letters", "Fund letters", "First week of each month", "index.html#latest"),
+    ("Journal entries", "Double-entry journal and trial balance", "Every weekday", "journal.html"),
     ("Financial statements (Excel)", "Balance sheet, income statement, changes in net assets, cash flows",
      "First trading day of each month", "https://github.com/kishan77201/maple-momentum-mock-fund-/tree/main/letters/statements"),
     ("Merger arbitrage deal list", "Announced deals the fund can trade", "Updated as deals are announced, close or break",
@@ -35,7 +36,7 @@ AUTOMATIONS = [
     ("Evening close run", "Weekdays, 5:30 pm Toronto", "Runs the tests, marks the fund at the close, writes letters, rebuilds this site"),
     ("Rule comparison", "Whenever the rules change", "Backtests every version of the rules on real prices"),
     ("Weekly research note", "Saturdays, 7:32 am Toronto", "Fund review, market news, opportunities and threats, emerging themes, week ahead"),
-    ("Financial statements", "First trading day of each month, evening run", "Builds last month's balance sheet, income statement, changes in net assets and cash flow statement in Excel, with checks that tie them to the ledger"),
+    ("Financial statements", "First trading day of each month, evening run", "Builds last month's balance sheet, income statement, changes in net assets, cash flow statement, trial balance and journal entries in Excel, with checks that tie them to the ledger"),
     ("Borrow fees", "Weekdays, with the evening run", "Saves each stock's borrow fee and shares available to short from Interactive Brokers' public list"),
     ("Broker sync", "Weekdays: evening and morning", "Evening: reconciles with the Interactive Brokers paper account and sends tomorrow's on-open orders. Morning: reads the fills"),
 ]
