@@ -22,6 +22,7 @@ import sitebuild
 import universe
 from data import demo_prices, load_bars, load_prices, toronto_today
 from engine import has_open, run_day
+from fund import run_fund_day
 from ledger import Ledger
 from rationale import make_explainer
 from report import write_letter
@@ -46,8 +47,13 @@ def run_backtest(prices, start, end, db, explain, opens=None) -> Ledger:
     if end:
         dates = dates[dates <= pd.Timestamp(end)]
     for dt in dates:
-        run_day(ledger, prices, dt, explain, opens)
+        _step()(ledger, prices, dt, explain, opens)
     return ledger
+
+
+def _step():
+    """One trading day: the multi-strategy fund, or a single-strategy book (earlier designs)."""
+    return run_fund_day if config.multi() else run_day
 
 
 def summarize(ledger: Ledger) -> dict:
@@ -74,9 +80,32 @@ def summarize(ledger: Ledger) -> dict:
         "Beta to XIU": beta, "Avg gross": gross.mean(), "Avg net": net.mean(),
         "Turnover / yr": tr["value"].sum() / 2 / nav["nav"].mean() / years,
         "Trades / yr": len(tr) / years,
-        "Stop-outs": int(tr["rule"].isin(["trailing_stop", "short_stop"]).sum()),
+        "Stop-outs": int(tr["rule"].isin(["trailing_stop", "short_stop", "deal_break_stop"]).sum()),
         "Costs + borrow": tr["cost"].sum() + fees,
     }
+
+
+def sleeve_summary(ledger: Ledger) -> list[dict]:
+    """Per-strategy return series from sleeve NAVs, with capital transfers taken out."""
+    sn = pd.read_sql("SELECT * FROM sleeve_nav ORDER BY date", ledger.db)
+    tr = pd.read_sql("SELECT date, sleeve, SUM(amount) AS amount FROM transfers GROUP BY date, sleeve", ledger.db)
+    bench = pd.read_sql("SELECT date, benchmark FROM nav ORDER BY date", ledger.db).set_index("date")["benchmark"]
+    br = bench.pct_change()
+    out = []
+    for k, share in config.SLEEVES.items():
+        s = sn[sn["sleeve"] == k].set_index("date")["nav"]
+        if len(s) < 30:
+            continue
+        t = tr[tr["sleeve"] == k].set_index("date")["amount"].reindex(s.index).fillna(0)
+        r = ((s - t) / s.shift(1) - 1).dropna()
+        g = (1 + r).cumprod()
+        years = len(r) / 252
+        vol = r.std() * np.sqrt(252)
+        out.append({"key": k, "name": config.SLEEVE_NAMES[k], "share": share,
+                    "ann": g.iloc[-1] ** (1 / years) - 1, "vol": vol,
+                    "sharpe": r.mean() * 252 / vol if vol else float("nan"),
+                    "mdd": (g / g.cummax() - 1).min(), "corr": r.corr(br.reindex(r.index))})
+    return out
 
 
 def _last_closed(ledger: Ledger) -> str | None:
@@ -106,7 +135,7 @@ def _run_phase(name, db, start, end, prices, explain, letters_dir, opens=None, s
             and (not end or today < pd.Timestamp(end)) and today not in dates):
         todo.append((today, "open"))
     for dt, st in todo:
-        res = run_day(ledger, prices, dt, explain, opens, st)
+        res = _step()(ledger, prices, dt, explain, opens, st)
         when = "at the open, NAV marked at the open" if st == "open" else "NAV at the close"
         print(f"[{name}] {res['date']}: {res['trades']} trade(s) {when}: C${res['nav']:,.2f}"
               + (" [rebalance]" if res["rebalance"] else ""))
@@ -157,15 +186,15 @@ def cmd_backtest(args):
           f"{s['Max drawdown']:.1%}, {s['Trades / yr']:.0f} trades/yr. Letters in {out}/")
 
 
-VARIANTS = [
-    ("Live rules: L/S 100/70, hedge to 50% net, vol 10%", {}),
-    ("No index hedge", {"USE_INDEX_HEDGE": False}),
-    ("No vol target", {"USE_VOL_TARGET": False}),
-    ("No short squeeze stop", {"SHORT_STOP": 99.0}),
-    ("Light shorts (130/30 style)", {"SHORT_BOOK": 0.30}),
-    ("Near market-neutral (net max 10%)", {"NET_MAX": 0.10}),
-    ("30 bps costs + 2% borrow", {"COST_BPS": 30, "BORROW_COST": 0.02}),
-    ("Long-only (previous design)", {"STRATEGY": "long_only", "USE_VOL_TARGET": False}),
+VARIANTS = [  # (name, config overrides, curve key for the HQ chart)
+    ("Multi-strategy: 35/30/20/15, 10% vol, up to 2x", {}, "fund"),
+    ("No leverage (each strategy at most 1x)", {"SLEEVE_MAX_GROSS": 1.0}, None),
+    ("Equal split 25/25/25/25", {"SLEEVES": {"macro": .25, "quant": .25, "equity_ls": .25, "merger_arb": .25}}, None),
+    ("Global macro only", {"SLEEVES": {"macro": 1.0}}, None),
+    ("Quantitative trading only", {"SLEEVES": {"quant": 1.0}}, None),
+    ("Merger arbitrage only (ETF stand-in)", {"SLEEVES": {"merger_arb": 1.0}}, None),
+    ("Double costs + 2% borrow", {"COST_BPS": 20, "ETF_COST_BPS": 10, "BORROW_COST": 0.02}, None),
+    ("Previous design: TSX long/short only", {"STRATEGY": "long_short"}, "alt"),
 ]
 
 
@@ -174,15 +203,18 @@ def cmd_compare(args):
     prices, opens = _bars(args, load_from, args.end)
     explain = make_explainer(False)            # templates only: fast and free
     rows, curves = {}, {}
-    for name, overrides in VARIANTS:
+    sleeve_rows = None
+    for name, overrides, curve in VARIANTS:
         saved = {k: getattr(config, k) for k in overrides}
         for k, v in overrides.items():
             setattr(config, k, v)
         try:
             ledger = run_backtest(prices, args.start, args.end, "compare_tmp.db", explain, opens)
             rows[name] = summarize(ledger)
-            if args.nav_out and (name == VARIANTS[0][0] or overrides.get("STRATEGY") == "long_only"):
-                curves[name] = pd.read_sql("SELECT date, nav, benchmark FROM nav ORDER BY date", ledger.db)
+            if args.nav_out and curve:
+                curves[curve] = pd.read_sql("SELECT date, nav, benchmark FROM nav ORDER BY date", ledger.db)
+            if name == VARIANTS[0][0] and config.multi():
+                sleeve_rows = sleeve_summary(ledger)
             ledger.db.close()
         finally:
             for k, v in saved.items():
@@ -214,6 +246,13 @@ def cmd_compare(args):
           + "compare the variants with each other, not with the benchmark.", "",
           "| Variant | " + " | ".join(fmt.columns) + " |", "|" + " --- |" * (len(fmt.columns) + 1)]
     md += [f"| {name} | " + " | ".join(row) + " |" for name, row in fmt.iterrows()]
+    if sleeve_rows:
+        md += ["", "## Strategy by strategy (the first version above)", "",
+               "Each strategy's own return on its own capital, after its costs, borrow and cash interest.", "",
+               "| Strategy | Capital share | Return / yr | Volatility | Sharpe | Worst drop | Correlation with XIU |",
+               "| --- | --- | --- | --- | --- | --- | --- |"]
+        md += [f"| {s['name']} | {s['share']:.0%} | {s['ann']:.1%} | {s['vol']:.1%} | {s['sharpe']:.2f} | "
+               f"{s['mdd']:.1%} | {s['corr']:.2f} |" for s in sleeve_rows]
     path = args.out
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     with open(path, "w") as fh:
@@ -224,8 +263,8 @@ def cmd_compare(args):
 
 def _write_curves(curves, path, start, demo):
     """Weekly growth-of-100 series for the current rules, the long-only design and XIU (for the HQ chart)."""
-    live = curves.get(VARIANTS[0][0])
-    lo = next((v for k, v in curves.items() if k != VARIANTS[0][0]), None)
+    live = curves.get("fund")
+    lo = curves.get("alt")
     df = live.set_index("date")
     weekly = pd.to_datetime(df.index).to_series().groupby(pd.to_datetime(df.index).to_period("W")).max()
     keep = set(weekly.dt.strftime("%Y-%m-%d"))
@@ -238,11 +277,12 @@ def _write_curves(curves, path, start, demo):
         if lo is not None:
             l = lo.set_index("date")
             if d in l.index:
-                p["long_only"] = round(l.loc[d, "nav"] / config.START_CAPITAL * 100, 2)
+                p["alt"] = round(l.loc[d, "nav"] / config.START_CAPITAL * 100, 2)
         pts.append(p)
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     with open(path, "w") as fh:
         json.dump({"label": "Simulated backtest on real prices (not real results)", "start": start,
+                   "alt_label": next(n for n, _, c in VARIANTS if c == "alt"),
                    "demo": bool(demo), "series": pts}, fh)
     print(f"Saved {len(pts)} weekly points to {path}")
 

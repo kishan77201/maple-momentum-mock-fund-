@@ -12,8 +12,9 @@ import config
 
 SYSTEM_PROMPT = (
     "You write trade rationales for the trade log of a rules-based paper hedge fund "
-    f"({config.FUND_NAME}: long the strongest S&P/TSX 60 stocks, short the weakest, with an "
-    "index hedge and exposure limits). The fund's rules made this trade; "
+    f"({config.FUND_NAME}: four strategy books — global macro and trend-following quantitative "
+    "trading across ETFs, a TSX 60 long/short equity book, and merger arbitrage). The fund's rules made "
+    "this trade; the 'strategy' fact says which book it belongs to, and weights are shares of that book. "
     "you explain it. Use ONLY the facts in the JSON you are given. Do not mention news, "
     "earnings, company fundamentals, forecasts, or anything not in the facts. "
     "Write 2-3 plain sentences: what was done, which mandate rule triggered it, and "
@@ -27,7 +28,9 @@ def _pct(x):
 
 def template(f: dict) -> str:
     text = _template(f)
-    sc = f.get("exposure_scale")
+    if f.get("strategy"):
+        text = text.replace("of NAV", f"of the {f['strategy'].lower()} book")
+    sc = None if f.get("strategy") in ("Global macro", "Quantitative trading", "Merger arbitrage") else f.get("exposure_scale")
     if sc is not None and sc < 0.999:
         text += (f" Sized at {sc:.0%} of a normal position because the volatility target cut exposure "
                  f"(estimated book volatility {_pct(f.get('book_vol_estimate'))} vs a "
@@ -81,6 +84,52 @@ def _template(f: dict) -> str:
         return (f"{head} after the short grew to {_pct(abs(f.get('weight_before') or 0))} of NAV, above the "
                 f"{_pct(f.get('short_trim_limit'))} short-size limit, bringing it back to "
                 f"{_pct(abs(f.get('weight_after') or 0))}.")
+    if rule.startswith(("trend_", "macro_")):
+        head = f"{did} {sh:,} shares of {t} ({f.get('asset', t)}) at ${px:,.2f}"
+    if rule.startswith("trend_"):
+        sig = f.get("trend_signal", 0) or 0
+        rets = ", ".join(f"{k.split('_')[1]} {f[k]:+.1%}" for k in ("return_1m", "return_3m", "return_6m", "return_12m")
+                         if isinstance(f.get(k), (int, float)))
+        if rule == "trend_close":
+            return (f"{head}, closing the trend position: its trend signal moved to "
+                    f"{sig:+.2f} on a -1 to +1 scale (returns {rets}), so the rules no longer hold it in that direction.")
+        side = "long" if (f.get("target_weight") or 0) > 0 else "short"
+        return (f"{head}. Its trend signal is {sig:+.2f} on a "
+                f"-1 to +1 scale (returns {rets}), so the rules hold it {side} at {_pct(abs(f.get('target_weight') or 0))} "
+                f"of the book (was {f.get('weight_before', 0):+.1%}), sized for a {_pct(f.get('vol_target'))} "
+                f"volatility target (estimated book volatility {_pct(f.get('sleeve_vol_estimate'))}).")
+    if rule.startswith("macro_"):
+        g = f.get("signals") or {}
+        sl = g.get("yield_curve_slope_pct")
+        sig = (f"growth {g.get('growth', 0):+.2f}, inflation {g.get('inflation', 0):+.2f}, yield curve "
+               f"{g.get('curve', 0):+.2f}" + (f" (10-year minus 3-month {sl:+.2f} pts)" if sl is not None else "")
+               + f", US dollar {g.get('dollar', 0):+.2f}")
+        if rule == "macro_close":
+            return (f"{head}, closing the position: the economic signals ({sig}) set its tilt "
+                    f"to {f.get('macro_tilt', 0):+.2f}, which no longer supports holding it.")
+        return (f"{head}. The economic signals ({sig}, each -1 to +1) "
+                f"set its tilt at {f.get('macro_tilt', 0):+.2f}, so the target is {f.get('target_weight', 0):+.1%} of the "
+                f"book (was {f.get('weight_before', 0):+.1%}), sized for a {_pct(f.get('vol_target'))} volatility target.")
+    if rule in ("deal_entry", "deal_resize"):
+        if f.get("leg") == "hedge":
+            return (f"{head} as the hedge leg of {f.get('deal')}: the offer is paid partly in the buyer's shares "
+                    f"({f.get('stock_ratio')} per target share), so shorting them locks in the deal spread.")
+        offer = f"${f.get('cash_per_share', 0):,.2f} cash" if f.get("cash_per_share") else ""
+        if f.get("stock_ratio"):
+            offer += (" plus " if offer else "") + f"{f.get('stock_ratio')} buyer shares"
+        return (f"{head} for the merger arbitrage book: {f.get('deal')} ({offer} per share, announced "
+                f"{f.get('announced')}, expected to close {f.get('expected_close') or 'date not given'}). The gross spread "
+                f"to the offer was {_pct(f.get('gross_spread'))}; target size {_pct(f.get('target_weight'))} of the book.")
+    if rule in ("deal_exit", "deal_break_stop"):
+        what = f"exiting {f.get('deal')}" if f.get("deal") else "exiting the position"
+        return f"{head}, {what}: {f.get('reason')}."
+    if rule == "gross_trim":
+        return (f"{head}. Price moves took the book's long plus short positions to {f.get('gross_before', 0):.2f}x its "
+                f"capital, above 110% of the {f.get('gross_limit', 0):g}x limit, so every position was scaled back "
+                f"to the limit.")
+    if rule == "arb_etf":
+        return (f"{head} of the IQ Merger Arbitrage ETF, which holds the merger arbitrage book's capital not committed "
+                f"to individual deals ({f.get('live_deals', 0)} live deals; target {_pct(f.get('target_weight'))} of the book).")
     return f"{head} under rule '{rule}'."
 
 

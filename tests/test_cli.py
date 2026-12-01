@@ -35,4 +35,4 @@ def test_every_command_runs(tmp_path):
         assert r.returncode == 0, f"{' '.join(c)} failed:\n{r.stdout}\n{r.stderr}"
     assert (tmp_path / "docs" / "index.html").exists()
     assert (tmp_path / "docs" / "letters" / "2024-11.html").exists()
-    assert "Live rules" in (tmp_path / "research" / "c.md").read_text()
+    assert "Multi-strategy" in (tmp_path / "research" / "c.md").read_text()

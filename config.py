@@ -6,18 +6,48 @@ rule-change table (date, old value, new value, reason).
 import os
 
 # --- Fund ---------------------------------------------------------------
-FUND_NAME = "Maple Momentum Long/Short"
-STRATEGY = "long_short"             # "long_short" (hedge fund) or "long_only" (the original design)
+FUND_NAME = "Maple Momentum Multi-Strategy"
+STRATEGY = "multi"                  # "multi" (four strategy sleeves), "long_short" or "long_only" (earlier designs)
 START_CAPITAL = 500_000.00          # C$, paper money
 BETA_START = "2026-12-07"           # beta: a labelled shakedown run on real prices, kept in beta.db
 LIVE_START = "2027-01-04"           # official track record starts here, fresh, in fund.db
 BETA_DB = os.environ.get("FUND_BETA_DB", "beta.db")
 BENCHMARK = "XIU.TO"              # iShares S&P/TSX 60 Index ETF (primary benchmark)
-EXTRA_BENCHMARKS = ["FCCM.NE"]      # Fidelity Canadian Momentum ETF, listed on Cboe Canada (Yahoo ".NE")
+EXTRA_BENCHMARKS = ["DBMF"]         # iMGP DBi Managed Futures Strategy ETF: a live hedge-fund-style comparison
+# A 60/40 Canadian balanced portfolio (60% XIU, 40% XBB) is also computed.
 # An equal-weight TSX 60 index is also computed from the universe's own prices, to
 # separate the momentum effect from the plain equal-weighting effect.
 
-# --- Strategy -----------------------------------------------------------
+# --- Multi-strategy: capital split between four sleeves -----------------
+# Each sleeve runs its own rules on its own capital; capital is reset to these
+# shares on the first trading day of each quarter. Macro and quant get the most.
+SLEEVES = {"macro": 0.35, "quant": 0.30, "equity_ls": 0.20, "merger_arb": 0.15}
+SLEEVE_NAMES = {"macro": "Global macro", "quant": "Quantitative trading",
+                "equity_ls": "Long/short equity", "merger_arb": "Merger arbitrage", "": "Fund"}
+
+# Macro and quant sleeves (ETFs across asset classes)
+SLEEVE_TARGET_VOL = 0.10            # each of macro and quant aims for ~10% annualized volatility
+SLEEVE_MAX_GROSS = 2.0              # long + short positions at most 2x the sleeve's capital
+ETF_MAX_WEIGHT = 0.60               # no single ETF above 60% of its sleeve
+MACRO_BAND = 0.05                   # trade only if a position is >5 pp of the sleeve away from target
+QUANT_BAND = 0.04                   # (quant: >4 pp), or if its direction changes
+ETF_COST_BPS = float(os.environ.get("FUND_ETF_COST_BPS", "5"))   # these ETFs trade at 1-5 bp spreads
+COV_LOOKBACK = 126                  # days of returns used to estimate sleeve volatility
+
+# Merger arbitrage sleeve
+DEAL_MAX_WEIGHT = 0.20              # at most 20% of the sleeve in any one deal
+DEAL_MIN_SPREAD = 0.005             # enter only if the gross spread to the offer is 0.5% to 25%
+DEAL_MAX_SPREAD = 0.25              # (a wider spread means the market doubts the deal)
+DEAL_BREAK_STOP = 0.15              # exit if the target closes 15% below the entry price
+DEAL_TAKE = 0.003                   # exit once the remaining spread is below 0.3%
+ARB_ETF = "MNA"                     # IQ Merger Arbitrage ETF: holds the sleeve's uncommitted capital
+
+# Cash: positive cash earns, borrowed cash pays, the 13-week T-bill rate (plus a spread to borrow)
+CASH_INTEREST = True
+RATE_TICKER = "^IRX"
+CASH_BORROW_SPREAD = 0.005
+
+# --- Long/short equity sleeve -------------------------------------------
 N_HOLDINGS = 15                     # top-ranked eligible stocks held
 BUFFER_RANK = 22                    # buy at eligible rank <= 15; keep holding until rank > 22
                                     # (cuts turnover; set equal to N_HOLDINGS to turn the buffer off)
@@ -90,4 +120,9 @@ def short_weight() -> float:
 
 
 def long_short() -> bool:
-    return STRATEGY == "long_short"
+    """True when the equity book shorts (the long/short design, or the equity sleeve of the multi-strategy fund)."""
+    return STRATEGY in ("long_short", "multi")
+
+
+def multi() -> bool:
+    return STRATEGY == "multi"

@@ -9,7 +9,8 @@ import pandas as pd
 import config
 from ledger import Ledger
 
-BENCH_LABELS = {"benchmark": "XIU", "EW_TSX60": "EW TSX 60", "FCCM.NE": "FCCM", "FCCM.TO": "FCCM"}
+BENCH_LABELS = {"benchmark": "XIU", "EW_TSX60": "EW TSX 60", "FCCM.NE": "FCCM", "FCCM.TO": "FCCM",
+                "SIXTY_FORTY": "60/40", "DBMF": "DBMF"}
 
 
 def load_series(db) -> pd.DataFrame:
@@ -59,9 +60,37 @@ def net_of_fees(nav: pd.Series) -> pd.Series:
     return pd.Series(out, index=nav.index)
 
 
+def sleeve_stats(db) -> list[dict]:
+    """Each strategy's capital, NAV, share of the fund and return since inception (capital moves taken out)."""
+    sn = pd.read_sql("SELECT * FROM sleeve_nav ORDER BY date", db)
+    if sn.empty:
+        return []
+    tr = pd.read_sql("SELECT date, sleeve, SUM(amount) AS amount FROM transfers GROUP BY date, sleeve", db)
+    last = sn["date"].max()
+    total = sn[sn["date"] == last]["nav"].sum()
+    out = []
+    for k, share in config.SLEEVES.items():
+        s = sn[sn["sleeve"] == k].set_index("date")["nav"]
+        if s.empty:
+            continue
+        t = tr[tr["sleeve"] == k].set_index("date")["amount"].reindex(s.index).fillna(0)
+        base = share * config.START_CAPITAL
+        r = pd.concat([pd.Series([s.iloc[0] / base - 1], index=[s.index[0]]), ((s - t) / s.shift(1) - 1).iloc[1:]])
+        h = pd.read_sql("SELECT value FROM holdings_daily WHERE date=? AND sleeve=?", db, params=(last, k))["value"]
+        out.append({"key": k, "name": config.SLEEVE_NAMES[k], "target_share": share,
+                    "nav": float(s.iloc[-1]), "share": float(s.iloc[-1] / total) if total else 0.0,
+                    "return": float((1 + r).prod() - 1),
+                    "gross": float(h.abs().sum() / s.iloc[-1]) if len(h) else 0.0,
+                    "net": float(h.sum() / s.iloc[-1]) if len(h) else 0.0})
+    return out
+
+
 def exposures(db, date: str) -> dict:
     h = pd.read_sql("SELECT * FROM holdings_daily WHERE date=?", db, params=(date,))
     nav = pd.read_sql("SELECT nav FROM nav WHERE date=?", db, params=(date,))["nav"].iloc[0]
+    if config.multi():
+        lng, sht = h[h["value"] > 0]["value"].sum() / nav, -h[h["value"] < 0]["value"].sum() / nav
+        return {"long": lng + 0.0, "short": sht + 0.0, "hedge": 0.0, "gross": lng + sht + 0.0, "net": lng - sht + 0.0}
     hedge = h[h["ticker"] == config.BENCHMARK]["value"].sum() / nav
     stocks = h[h["ticker"] != config.BENCHMARK]
     lng = stocks[stocks["value"] > 0]["value"].sum() / nav
@@ -136,7 +165,9 @@ def write_letter(ledger: Ledger, month: str, out_dir: str = config.LETTERS_DIR) 
     end, inception = in_m.index[-1], nav.index[0]
     upto = nav.loc[:end]
     m_start, y_start = in_m.index[0], pd.Timestamp(year=end.year, month=1, day=1)
-    benches = [c for c in ("benchmark", "EW_TSX60", *config.EXTRA_BENCHMARKS) if c in nav.columns and nav[c].notna().any()]
+    multi = config.multi()
+    cands = ("benchmark", "SIXTY_FORTY", *config.EXTRA_BENCHMARKS) if multi else ("benchmark", "EW_TSX60", *config.EXTRA_BENCHMARKS)
+    benches = [c for c in cands if c in nav.columns and nav[c].notna().any()]
 
     head = "| Period | Fund | " + " | ".join(BENCH_LABELS[c] for c in benches) + " | Fund − XIU |"
     ls = config.long_short()
@@ -174,12 +205,23 @@ def write_letter(ledger: Ledger, month: str, out_dir: str = config.LETTERS_DIR) 
     # mandate checks
     checks = []
     hd = pd.read_sql("SELECT * FROM holdings_daily WHERE substr(date,1,7)=?", db, params=(month,))
+    if multi:
+        hd = hd[hd["sleeve"] == "equity_ls"]
     over = hd[(hd["weight"] > config.TRIM_TRIGGER) & (hd["ticker"] != config.BENCHMARK)]
     if not over.empty:
         checks.append(f"- Position above {config.TRIM_TRIGGER:.0%} at a close on {over['date'].nunique()} day(s) "
                       f"({', '.join(sorted(over['ticker'].unique()))}); trimmed the next day under the trim rule.")
-    if (in_m["cash"] < -0.01).any():
+    if not multi and (in_m["cash"] < -0.01).any():
         checks.append("- **Breach:** cash went negative.")
+    if multi:
+        sg = pd.read_sql("SELECT h.date, h.sleeve, SUM(ABS(h.value)) / s.nav AS gross FROM holdings_daily h JOIN sleeve_nav s "
+                         "ON s.date = h.date AND s.sleeve = h.sleeve WHERE substr(h.date,1,7)=? GROUP BY h.date, h.sleeve",
+                         db, params=(month,))
+        over_g = sg[sg["gross"] > config.SLEEVE_MAX_GROSS + 0.1]
+        if not over_g.empty:
+            checks.append(f"- Gross exposure above {config.SLEEVE_MAX_GROSS:g}x in "
+                          f"{', '.join(config.SLEEVE_NAMES[s] for s in sorted(over_g['sleeve'].unique()))} on "
+                          f"{over_g['date'].nunique()} day(s), from price moves between weekly rebalances.")
     if not hd.empty:
         f0 = hd[(hd["date"] == hd["date"].min()) & (hd["ticker"] != config.BENCHMARK)]
         first = f0[f0["weight"] > 0].groupby("sector")["weight"].sum()
@@ -193,15 +235,43 @@ def write_letter(ledger: Ledger, month: str, out_dir: str = config.LETTERS_DIR) 
     L = [f"# {config.FUND_NAME} — Fund letter, {m.strftime('%B %Y')}", "",
          f"Inception {inception.date()} · NAV at {end.date()}: **C${last['nav']:,.2f}** "
          f"(cash C${last['cash']:,.2f}, {last['cash'] / last['nav']:.1%})"
-         + (f" · volatility target running at {scale:.0%} exposure" if config.USE_VOL_TARGET else ""), "",
+         + (f" · volatility target running at {scale:.0%} exposure" if config.USE_VOL_TARGET and not multi else ""), "",
          "## Performance vs. benchmarks", "",
-         ("As a long/short fund, the aim is a strong return per unit of risk with lower market exposure; "
-          "XIU shows what the market did. " if config.long_short() else "XIU is the official benchmark. ")
-         + "The equal-weight TSX 60 (EW) shows the plain equal-weighting effect; FCCM, where shown, is a live "
-         "Canadian momentum ETF.", "", *rows, "", *risk, "",
+         ("As a multi-strategy hedge fund, the aim is a steady return with little dependence on the stock market. "
+          "XIU shows what Canadian stocks did, the 60/40 portfolio (60% XIU, 40% Canadian bonds) what a balanced "
+          "investor earned, and DBMF what a live managed-futures fund earned." if multi else
+          ("As a long/short fund, the aim is a strong return per unit of risk with lower market exposure; "
+           "XIU shows what the market did. " if config.long_short() else "XIU is the official benchmark. ")
+          + "The equal-weight TSX 60 (EW) shows the plain equal-weighting effect; FCCM, where shown, is a live "
+          "Canadian momentum ETF."), "", *rows, "", *risk, "",
          f"Turnover this month: {turnover:.1%} of average NAV · Trades: {len(trades)}", ""]
 
-    if ls:
+    if multi:
+        ss = {s["key"]: s for s in sleeve_stats(db)}
+        pnl_s = pd.read_sql("SELECT sleeve, SUM(pnl) AS pnl FROM pnl_daily WHERE substr(date,1,7)=? GROUP BY sleeve",
+                            db, params=(month,)).set_index("sleeve")["pnl"]
+        fee_s = pd.read_sql("SELECT sleeve, kind, SUM(amount) AS a FROM fees_daily WHERE substr(date,1,7)=? "
+                            "GROUP BY sleeve, kind", db, params=(month,))
+        cost_s = trades.groupby("sleeve")["cost"].sum() if not trades.empty else pd.Series(dtype=float)
+        L += ["## Strategies at month end", "",
+              "| Strategy | Capital | Share of fund (target) | Return since inception | Gross | Net |",
+              "| --- | --- | --- | --- | --- | --- |"]
+        for k in config.SLEEVES:
+            s = ss.get(k)
+            if s:
+                L.append(f"| {s['name']} | C${s['nav']:,.0f} | {s['share']:.0%} ({s['target_share']:.0%}) | "
+                         f"{_p(s['return'])} | {s['gross']:.0%} | {s['net']:+.0%} |")
+        L += ["", "## Where the month's P&L came from (C$)", "",
+              "| Strategy | Positions | Trading costs | Borrow fees | Cash interest | Total |", "| --- | --- | --- | --- | --- | --- |"]
+        for k in config.SLEEVES:
+            fk = fee_s[fee_s["sleeve"] == k].set_index("kind")["a"]
+            pos_pnl, cst = pnl_s.get(k, 0.0), cost_s.get(k, 0.0)
+            bor, intr = fk.get("borrow", 0.0), -fk.get("interest", 0.0)
+            L.append(f"| {config.SLEEVE_NAMES[k]} | {pos_pnl:+,.0f} | {-cst:+,.0f} | {-bor:+,.0f} | {intr:+,.0f} | "
+                     f"{pos_pnl - cst - bor + intr:+,.0f} |")
+        L += ["", "Capital is reset to the target shares on the first trading day of each quarter. Mock fees "
+              "(2% management, 20% performance above a high-water mark) are shown for illustration only.", ""]
+    elif ls:
         x = exposures(db, end.strftime("%Y-%m-%d"))
         pnl_b = pd.read_sql("SELECT book, SUM(pnl) AS pnl FROM pnl_daily WHERE substr(date,1,7)=? GROUP BY book",
                             db, params=(month,)).set_index("book")["pnl"]
@@ -220,7 +290,7 @@ def write_letter(ledger: Ledger, month: str, out_dir: str = config.LETTERS_DIR) 
               "Mock fees (2% management, 20% performance above a high-water mark) are shown for illustration "
               "only; the paper NAV above is before them.", ""]
 
-    att = attribution(db, month) if not ls else None
+    att = attribution(db, month) if not (ls or multi) else None
     if att is not None:
         L += ["## Where the month's result came from (vs. equal-weight TSX 60)", "",
               "Allocation = sector bets (including cash); Selection = stock picks within sectors. "
@@ -239,14 +309,21 @@ def write_letter(ledger: Ledger, month: str, out_dir: str = config.LETTERS_DIR) 
             L.append(f"| {a[0]} | {_f(a[1], ',.0f')} | {b[0]} | {_f(b[1], ',.0f')} |")
         L.append("")
 
-    L += ["## Positions at month end", "", "| Ticker | Side | Sector | Shares | Weight |", "| --- | --- | --- | --- | --- |"]
-    L += [f"| {h.ticker} | {'Hedge' if h.ticker == config.BENCHMARK else ('Long' if h.shares > 0 else 'Short')} | "
-          f"{h.sector} | {abs(h.shares):,} | {h.weight:+.1%} |" for h in hold.itertuples()]
+    if multi:
+        L += ["## Positions at month end", "", "Weights are shares of each strategy's own capital.", "",
+              "| Strategy | Ticker | Side | Asset class or sector | Shares | Weight |", "| --- | --- | --- | --- | --- | --- |"]
+        L += [f"| {config.SLEEVE_NAMES.get(h.sleeve, h.sleeve)} | {h.ticker} | {'Long' if h.shares > 0 else 'Short'} | "
+              f"{h.sector} | {abs(h.shares):,} | {h.weight:+.1%} |" for h in hold.sort_values(["sleeve", "weight"]).itertuples()]
+    else:
+        L += ["## Positions at month end", "", "| Ticker | Side | Sector | Shares | Weight |", "| --- | --- | --- | --- | --- |"]
+        L += [f"| {h.ticker} | {'Hedge' if h.ticker == config.BENCHMARK else ('Long' if h.shares > 0 else 'Short')} | "
+              f"{h.sector} | {abs(h.shares):,} | {h.weight:+.1%} |" for h in hold.itertuples()]
     L += ["", "## Trades and rationales", ""]
     if trades.empty:
         L.append("No trades this month.")
     for tr in trades.itertuples():
-        L.append(f"- **{tr.date} · {tr.side} {tr.shares:,} {tr.ticker} @ ${tr.price:,.2f}** ({tr.rule}): {tr.rationale}")
+        who = f"{config.SLEEVE_NAMES.get(tr.sleeve, '')}: " if multi else ""
+        L.append(f"- **{tr.date}, {who}{tr.side} {tr.shares:,} {tr.ticker} at ${tr.price:,.2f}** ({tr.rule}): {tr.rationale}")
     L += ["", "## Mandate compliance", "", *checks, "",
           "## Portfolio manager commentary", "",
           "_Write this yourself: what worked, what didn't, and why — in terms of the rules, "

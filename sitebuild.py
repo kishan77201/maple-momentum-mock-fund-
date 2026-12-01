@@ -20,10 +20,14 @@ import config
 import dashboard
 import theme
 from ledger import Ledger
-from report import exposures, load_series, net_of_fees
+from report import exposures, load_series, net_of_fees, sleeve_stats
 
 DOCS = "docs"
-RULE_LABEL = {**{r: "Monthly rebalance" for r in ("new_long", "exit_long", "new_short", "cover_short", "resize",
+RULE_LABEL = {**{r: "Weekly global macro rebalance" for r in ("macro_open", "macro_resize", "macro_close")},
+              **{r: "Weekly trend rebalance" for r in ("trend_open", "trend_resize", "trend_close")},
+              **{r: "Merger arbitrage" for r in ("deal_entry", "deal_resize", "deal_exit", "arb_etf")},
+              "deal_break_stop": "Merger arbitrage risk check", "gross_trim": "Daily risk check",
+              **{r: "Monthly rebalance" for r in ("new_long", "exit_long", "new_short", "cover_short", "resize",
                                                   "hedge", "new_position", "exit")},
               **{r: "Daily risk check" for r in ("trailing_stop", "trim", "short_stop", "short_trim")}}
 
@@ -67,12 +71,25 @@ def _ticket(ledger: Ledger) -> dict | None:
         facts = [("Peak close since purchase", f"${f.get('peak_close_since_purchase', 0):,.2f}"),
                  ("Previous close", f"${f.get('prev_close', 0):,.2f}"),
                  ("Drop from peak", f"{f.get('drop_from_peak', 0):.1%}")]
+    elif rule.startswith("trend_"):
+        facts = [("Trend signal (-1 to +1)", f"{f.get('trend_signal', 0):+.2f}"),
+                 ("12-month return", _pct(f.get("return_12m", 0))),
+                 ("Weight in the quant book", f"{f.get('target_weight', 0):+.1%}")]
+    elif rule.startswith("macro_"):
+        g = f.get("signals") or {}
+        facts = [("Growth / inflation signals", f"{g.get('growth', 0):+.2f} / {g.get('inflation', 0):+.2f}"),
+                 ("Tilt for this asset", f"{f.get('macro_tilt', 0):+.2f}"),
+                 ("Weight in the macro book", f"{f.get('target_weight', 0):+.1%}")]
+    elif rule in ("deal_entry", "deal_resize"):
+        facts = [("Deal", f.get("deal", "")), ("Spread to the offer", f"{f.get('gross_spread', 0):.1%}"),
+                 ("Expected close", f.get("expected_close") or "not given")]
     elif rule == "trim":
         facts = [("Weight before the trade", f"{f.get('weight_before', 0):.1%}"),
                  ("Trim trigger", f"{config.TRIM_TRIGGER:.0%}")]
     return {"date": r["date"], "side": r["side"], "ticker": r["ticker"], "shares": r["shares"],
             "price": r["price"], "rule_label": RULE_LABEL.get(rule, rule), "facts": facts,
-            "rationale": r["rationale"], "label": "Latest trade, filled at that day's opening price."}
+            "rationale": r["rationale"], "label": "Latest trade, filled at that day's opening price.",
+            "strategy": config.SLEEVE_NAMES.get(r["sleeve"], "") if "sleeve" in r.keys() else ""}
 
 
 def _letters(nav: pd.DataFrame | None, src: str = config.LETTERS_DIR, sub: str = "letters",
@@ -130,15 +147,18 @@ def build(db_path: str = config.DB_PATH) -> str:
     else:
         phase, path = "prelaunch", None
 
-    data = {"phase": phase, "live": phase == "live", "beta_start": config.BETA_START,
+    data = {"phase": phase, "live": phase == "live", "beta_start": config.BETA_START, "multi": config.multi(),
+            "alt_label": "60/40 Canadian balanced" if config.multi() else "Equal-weight TSX 60",
+            "sleeve_targets": [{"key": k, "name": config.SLEEVE_NAMES[k], "share": w} for k, w in config.SLEEVES.items()],
             "live_start": config.LIVE_START, "letters": []}
     if path:
         ledger = Ledger(path)
         nav = load_series(ledger.db)
         dashboard.build(ledger, out=os.path.join(DOCS, "dashboard.html"), phase=phase)
+        alt = "SIXTY_FORTY" if config.multi() else "EW_TSX60"
         series = [{"date": d.strftime("%Y-%m-%d"), "nav": round(float(r.nav), 2),
                    "xiu": round(float(r.benchmark), 4),
-                   "ew": None if "EW_TSX60" not in nav or np.isnan(r.EW_TSX60) else round(float(r.EW_TSX60), 4)}
+                   "ew": None if alt not in nav or np.isnan(getattr(r, alt)) else round(float(getattr(r, alt)), 4)}
                   for d, r in nav.iterrows()]
         nf = net_of_fees(nav["nav"])
         data.update({
@@ -150,7 +170,7 @@ def build(db_path: str = config.DB_PATH) -> str:
             "xiu_return": float(nav["benchmark"].iloc[-1] / nav["benchmark"].iloc[0] - 1),
             "max_drawdown": float((nav["nav"] / nav["nav"].cummax() - 1).min()),
             "exposure": exposures(ledger.db, nav.index[-1].strftime("%Y-%m-%d")),
-            "series": series, "latest_trade": _ticket(ledger)})
+            "series": series, "latest_trade": _ticket(ledger), "sleeves": sleeve_stats(ledger.db)})
         ledger.db.close()
         if phase == "live":
             data["letters"] = _letters(nav) + _letters(None, beta_letters_dir, "letters/beta", "Beta: ")

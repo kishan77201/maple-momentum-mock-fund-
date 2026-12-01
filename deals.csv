@@ -1,0 +1,8 @@
+# Merger arbitrage deal list. One row per announced, signed deal. Update status when a deal
+# closes or is terminated (status_date = the day it happened). Prices: C$ for .TO tickers, US$ otherwise.
+# kind: cash | stock | cash_stock. stock_ratio = buyer shares per target share (blank for cash deals).
+target,target_name,acquirer,acquirer_name,kind,cash_per_share,stock_ratio,announced,expected_close,status,status_date,source
+AAV.TO,Advantage Energy,CNQ.TO,Canadian Natural Resources,cash,13.55,,2026-11-16,Q1 2027,pending,,https://www.sec.gov/Archives/edgar/data/0001017413/000101741326000054/a11162026pradvantageacq.htm
+HLF.TO,High Liner Foods,,Umios Corporation,cash,27.00,,2026-10-26,Q1 2027,pending,,https://www.morningstar.com/news/pr-newswire/20261026to80503/high-liner-foods-enters-into-agreement-to-be-acquired-by-umios-for-c2700-per-share-in-cash
+BMBL,Bumble,,Ithaca Holdings,cash,6.05,,2026-10-13,,pending,,https://www.sec.gov/Archives/edgar/data/0001830043/000095010326015480/dp254907_ex9901.htm
+PERI,Perion Network,,Affle,cash,11.70,,2026-11-02,early 2027,pending,,https://www.sec.gov/Archives/edgar/data/0001338940/000117891326004966/exhibit_99-1.htm

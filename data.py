@@ -18,7 +18,10 @@ OPEN_CACHE = os.path.join("data", "opens.csv.gz")
 
 
 def tickers_needed() -> list[str]:
-    return all_tickers() + [config.BENCHMARK] + list(config.EXTRA_BENCHMARKS)
+    import macro
+    import merger
+    t = all_tickers() + [config.BENCHMARK] + list(config.EXTRA_BENCHMARKS) + macro.tickers() + merger.tickers()
+    return list(dict.fromkeys(t))
 
 
 def load_prices(start: str, end: str | None = None) -> pd.DataFrame:
@@ -87,6 +90,18 @@ def demo_prices(start: str = "2021-01-01", end: str = "2026-11-27", seed: int = 
     df[config.BENCHMARK] = df[stocks].mean(axis=1)
     for b in config.EXTRA_BENCHMARKS:
         df[b] = df[stocks].sample(n=20, axis=1, random_state=1).mean(axis=1)
+    # macro ETFs, signal series and the merger-arbitrage ETF (separate random stream, so the
+    # stock prices above stay identical whatever is added here)
+    import macro
+    r2 = np.random.default_rng(seed + 1000)
+    vols = {"Equity index": 0.16, "Government bonds": 0.07, "Gold": 0.15, "Commodities": 0.18, "Currencies": 0.07}
+    extra = {t: vols.get(macro.asset_class(t), 0.10) for t in macro.ASSETS if t not in df}
+    extra.update({"HYG": 0.08, "TIP": 0.06, "CPER": 0.22, config.ARB_ETF: 0.05})
+    for t, v in extra.items():
+        regimes = r2.normal(0.03, 0.10, size=n // 120 + 2) / 252
+        df[t] = 40 * np.exp(np.cumsum(r2.normal(np.repeat(regimes, 120)[:n], v / np.sqrt(252))))
+    df["^TNX"] = 3.5 + np.cumsum(r2.normal(0, 0.04, n)).clip(-2.5, 2.5)
+    df["^IRX"] = (3.0 + np.cumsum(r2.normal(0, 0.03, n))).clip(0.05, 6)
     return _clean(df)
 
 

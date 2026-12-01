@@ -19,7 +19,9 @@ DOCS = "docs"
 LIBRARY = [
     ("Fund website", "Public site", "Every weekday", "index.html"),
     ("Fund dashboard", "Positions, exposure, trades", "Every weekday", "dashboard.html"),
-    ("Monthly letters", "Fund letters", "First week of each month", "index.html#letters"),
+    ("Monthly letters", "Fund letters", "First week of each month", "index.html#latest"),
+    ("Merger arbitrage deal list", "Announced deals the fund can trade", "Updated as deals are announced, close or break",
+     "https://github.com/kishan77201/maple-momentum-mock-fund-/blob/main/deals.csv"),
     ("Code and data", "GitHub repository", "Every change", "https://github.com/kishan77201/maple-momentum-mock-fund-"),
     ("Rule comparison on real prices", "Research", "Reruns when the rules change",
      "https://github.com/kishan77201/maple-momentum-mock-fund-/blob/main/research/rule_comparison.md"),
@@ -37,7 +39,8 @@ MILESTONES = [  # (date, label)
     ("2026-11-29", "Website and code go live on GitHub"),
     ("2026-11-29", "Real-price test; long trailing stop dropped"),
     ("2026-11-30", "Switch to the long/short design"),
-    (config.BETA_START, "Beta makes its first trades at the market open"),
+    ("2026-11-30", "Switch to a multi-strategy fund: macro, quant, long/short equity, merger arbitrage"),
+    (config.BETA_START, "Multi-strategy beta makes its first trades at the market open"),
     ("2026-12-05", "First weekly research note"),
     (config.LIVE_START, "Official track record starts; December beta letter published"),
     ("2027-02-01", "First official monthly letter (January)"),
@@ -48,7 +51,34 @@ def _pct(x: float) -> str:
     return f"{x:.0%}"
 
 
+def multi_rules() -> list[tuple]:
+    s = config.SLEEVES
+    return [
+        ("Capital split", ", ".join(f"{config.SLEEVE_NAMES[k].lower()} {_pct(w)}" for k, w in s.items())
+         + "; reset to these shares each quarter", "Quarterly"),
+        ("Global macro", "13 ETFs across stocks, bonds, gold, commodities and currencies, weighted by risk and tilted "
+                         "by growth, inflation, yield-curve and US-dollar signals", "Weekly"),
+        ("Quantitative trading", "Trend following on the same ETFs: long rising trends and short falling ones, "
+                                 "measured over 1, 3, 6 and 12 months", "Weekly"),
+        ("Risk for macro and quant", f"Each aims for {_pct(config.SLEEVE_TARGET_VOL)} volatility; positions up to "
+                                     f"{config.SLEEVE_MAX_GROSS:g}x its capital; no ETF above {_pct(config.ETF_MAX_WEIGHT)}", "Weekly"),
+        ("Long/short equity", f"Top {config.N_HOLDINGS} TSX 60 stocks by risk-adjusted momentum long, {config.N_SHORTS} "
+                              f"weakest short; net at or below {_pct(config.NET_MAX)} with an XIU hedge; "
+                              f"{_pct(config.SECTOR_CAP)} sector caps", "Monthly"),
+        ("Squeeze stop", f"Cover a short {_pct(config.SHORT_STOP)} above its low since shorting", "Daily"),
+        ("Merger arbitrage", f"Announced deals with a {config.DEAL_MIN_SPREAD:.1%} to {_pct(config.DEAL_MAX_SPREAD)} "
+                             f"spread, up to {_pct(config.DEAL_MAX_WEIGHT)} each; the rest in a merger-arbitrage ETF", "Weekly"),
+        ("Deal exits", f"When a deal completes or breaks, under {config.DEAL_TAKE:.1%} of spread is left, or the target "
+                       f"falls {_pct(config.DEAL_BREAK_STOP)} below entry", "Daily"),
+        ("Costs and cash", f"{config.ETF_COST_BPS:g} bp per ETF trade, {config.COST_BPS:g} bp per stock trade, "
+                           f"{_pct(config.BORROW_COST)} a year borrow on shorts; cash earns the T-bill rate", "Every trade"),
+        ("Rule changes", "Only between months, backtested and logged", "Governance"),
+    ]
+
+
 def rules() -> list[dict]:
+    if config.multi():
+        return [{"rule": a, "setting": b, "when": c} for a, b, c in multi_rules()]
     r = [
         ("Score", "12-1 month momentum ÷ 1-year volatility", "Monthly"),
         ("Long book", f"Top {config.N_HOLDINGS} above their {config.TREND_MA}-day average, about "
@@ -101,8 +131,27 @@ def comparison(path: str = os.path.join("research", "rule_comparison.md")) -> li
                 return None
         rows.append({"variant": row.get("Variant", ""), "ann_return": num("Ann. return"), "sharpe": num("Sharpe"),
                      "max_drawdown": num("Max drawdown"), "beta": num("Beta to XIU"), "avg_net": num("Avg net"),
-                     "current": row.get("Variant", "").lower().startswith("live rules")})
+                     "current": row.get("Variant", "").lower().startswith(("live rules", "multi-strategy"))})
     return rows
+
+
+def sleeve_backtest(path: str = os.path.join("research", "rule_comparison.md")) -> list[dict]:
+    """The research job's strategy-by-strategy table."""
+    if not os.path.exists(path):
+        return []
+    text = open(path).read()
+    if "## Strategy by strategy" not in text:
+        return []
+    lines = [l.strip() for l in text.split("## Strategy by strategy", 1)[1].splitlines() if l.strip().startswith("|")]
+    out = []
+    for l in lines[2:]:
+        c = [x.strip() for x in l.strip("|").split("|")]
+        if len(c) != 7:
+            continue
+        p = lambda v: float(v.replace("%", "")) / 100
+        out.append({"name": c[0], "share": p(c[1]), "ann_return": p(c[2]), "vol": p(c[3]), "sharpe": float(c[4]),
+                    "max_drawdown": p(c[5]), "corr_xiu": float(c[6])})
+    return out
 
 
 def _curve(path: str = os.path.join("research", "backtest_curve.json")):
@@ -129,7 +178,10 @@ def build(today: dt.date | None = None) -> None:
                  "long_target": config.INVESTED_FRACTION,
                  "short_target": config.SHORT_BOOK if config.long_short() else 0.0,
                  "net_max": config.NET_MAX if config.long_short() else None,
-                 "vol_target": config.TARGET_VOL if config.USE_VOL_TARGET else None},
+                 "vol_target": config.TARGET_VOL if config.USE_VOL_TARGET else None,
+                 "sleeves": [{"key": k, "name": config.SLEEVE_NAMES[k], "share": w} for k, w in config.SLEEVES.items()]
+                 if config.multi() else []},
+        "sleeve_backtest": sleeve_backtest(),
         "rules": rules(),
         "comparison": comparison(),
         "milestones": milestones,
