@@ -463,6 +463,7 @@ def _execute(ledger: Ledger, orders, today, nav, d, min_cash=True, cost_bps=None
             if p["avg_cost"]:
                 r = px / p["avg_cost"] - 1
                 o["facts"]["realized_return"] = round(r if cur > 0 else -r, 4)
+                o["facts"]["avg_cost"] = round(float(p["avg_cost"]), 6)
             ledger.upsert_position(t, new, p["avg_cost"], p["entry_date"], p["peak_close"])
         else:
             ledger.upsert_position(t, new, px, d, px)

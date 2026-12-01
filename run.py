@@ -6,6 +6,7 @@
   python run.py compare  --start 2021-01-04   # test rule variants side by side
   python run.py letter --month 2027-01
   python run.py site                  # rebuild the website in docs/
+  python run.py statements --month 2026-12 --db beta.db --phase beta   # Excel financial statements
   python run.py borrow                # today's stock-borrow fees and availability (Interactive Brokers)
   python run.py broker sync|fills|status   # Interactive Brokers paper account (see broker.py)
   add --demo to use synthetic prices (no internet needed), --llm for AI rationales
@@ -149,13 +150,38 @@ def _run_phase(name, db, start, end, prices, explain, letters_dir, opens=None, s
             path = write_letter(ledger, prev_month, out_dir=letters_dir)
             if path:
                 print(f"  wrote {path}")
-    # a beta that has ended gets a final letter for its last month
-    if end and len(dates) and pd.Timestamp(end) <= prices.index[-1]:
-        path = write_letter(ledger, dates[-1].strftime("%Y-%m"), out_dir=letters_dir)
+            _statements(db, prev_month, name)
+    # a beta that has ended gets a final letter and statements for its last month, once
+    last_day = ledger.last_nav_date()
+    if end and last_day and pd.Timestamp(end) <= prices.index[-1] and not ledger.get("final_report"):
+        month = last_day[:7]
+        path = write_letter(ledger, month, out_dir=letters_dir)
         if path:
             print(f"  wrote {path}")
+        ledger.set("final_report", month)
+        ledger.commit()
+        ledger.db.close()
+        _statements(db, month, name)
+        return len(todo)
     ledger.db.close()
     return len(todo)
+
+
+def _statements(db, month, phase):
+    """Month-end balance sheet, income statement and cash flow statement (Excel)."""
+    import statements
+    try:
+        path = statements.write(db, month, phase)
+        if path:
+            print(f"  wrote {path} (financial statements)")
+    except Exception as e:  # noqa: BLE001  -- statements must never stop the trading run
+        print(f"  WARNING: financial statements for {month} failed: {e}")
+
+
+def cmd_statements(args):
+    import statements
+    path = statements.write(args.db, args.month, args.phase)
+    print(path or f"No NAV data for {args.month}.")
 
 
 def cmd_daily(args):
@@ -372,6 +398,10 @@ def main():
     b.add_argument("action", choices=["sync", "fills", "status"])
     b.add_argument("--demo", action="store_true")
     sub.add_parser("borrow", help="fetch today's stock-borrow fees and availability")
+    st = sub.add_parser("statements", help="month-end financial statements (Excel)")
+    st.add_argument("--month", required=True, help="YYYY-MM")
+    st.add_argument("--db", default=config.DB_PATH)
+    st.add_argument("--phase", default="live", choices=["live", "beta"])
     for name in ("daily", "backtest", "compare", "letter", "site"):
         p = sub.add_parser(name)
         p.add_argument("--db", default="backtest.db" if name == "backtest" else config.DB_PATH)
@@ -392,7 +422,7 @@ def main():
     args = ap.parse_args()
     {"daily": cmd_daily, "backtest": cmd_backtest, "compare": cmd_compare,
      "letter": cmd_letter, "site": cmd_site, "desk": cmd_desk, "borrow": cmd_borrow,
-     "broker": cmd_broker}[args.cmd](args)
+     "broker": cmd_broker, "statements": cmd_statements}[args.cmd](args)
 
 
 if __name__ == "__main__":
