@@ -20,6 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main          # the newest commit, not the one that queued this run
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -36,5 +38,5 @@ jobs:
           git config user.email "fund-bot@users.noreply.github.com"
           for p in fund.db beta.db letters docs data; do [ -e "$p" ] && git add "$p"; done
           git diff --cached --quiet || git commit -m "Daily run $(date -u +%F)"
-          git pull --rebase
+          git pull --rebase -X theirs   # on a clash in generated files, keep this run's output
           git push
