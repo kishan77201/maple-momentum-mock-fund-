@@ -9,7 +9,7 @@ import os
 FUND_NAME = "Maple Momentum Long/Short"
 STRATEGY = "long_short"             # "long_short" (hedge fund) or "long_only" (the original design)
 START_CAPITAL = 500_000.00          # C$, paper money
-BETA_START = "2026-12-01"           # beta: a labelled shakedown run on real prices, kept in beta.db
+BETA_START = "2026-12-07"           # beta: a labelled shakedown run on real prices, kept in beta.db
 LIVE_START = "2027-01-04"           # official track record starts here, fresh, in fund.db
 BETA_DB = os.environ.get("FUND_BETA_DB", "beta.db")
 BENCHMARK = "XIU.TO"              # iShares S&P/TSX 60 Index ETF (primary benchmark)
