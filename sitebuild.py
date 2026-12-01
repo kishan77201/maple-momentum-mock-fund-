@@ -164,13 +164,16 @@ def build(db_path: str = config.DB_PATH) -> str:
         data.update({
             "asof": nav.index[-1].strftime("%Y-%m-%d"),
             "inception": nav.index[0].strftime("%B %d, %Y").replace(" 0", " "),
-            "nav": float(nav["nav"].iloc[-1]),
+            "nav": float(nav["aum"].iloc[-1]),            # money in the fund; returns use the performance NAV
             "fund_return": float(nav["nav"].iloc[-1] / config.START_CAPITAL - 1),
             "net_fees_return": float(nf.iloc[-1] / config.START_CAPITAL - 1),
             "xiu_return": float(nav["benchmark"].iloc[-1] / nav["benchmark"].iloc[0] - 1),
             "max_drawdown": float((nav["nav"] / nav["nav"].cummax() - 1).min()),
             "exposure": exposures(ledger.db, nav.index[-1].strftime("%Y-%m-%d")),
-            "series": series, "latest_trade": _ticket(ledger), "sleeves": sleeve_stats(ledger.db)})
+            "series": series, "latest_trade": _ticket(ledger), "sleeves": sleeve_stats(ledger.db),
+            "aum": float(nav["aum"].iloc[-1]),
+            "event_pnl": float(pd.read_sql("SELECT COALESCE(SUM(pnl),0) AS s FROM pnl_daily WHERE book='Event'",
+                                           ledger.db)["s"].iloc[0])})
         ledger.db.close()
         if phase == "live":
             data["letters"] = _letters(nav) + _letters(None, beta_letters_dir, "letters/beta", "Beta: ")

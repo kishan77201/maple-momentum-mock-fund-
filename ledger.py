@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS nav (
 CREATE TABLE IF NOT EXISTS sleeve_nav (
     date TEXT, sleeve TEXT, nav REAL, cash REAL, invested REAL, PRIMARY KEY (date, sleeve));
 CREATE TABLE IF NOT EXISTS transfers (date TEXT, sleeve TEXT, amount REAL);
+CREATE TABLE IF NOT EXISTS flows (date TEXT, kind TEXT, amount REAL, party TEXT);
 CREATE TABLE IF NOT EXISTS pnl_daily (date TEXT, ticker TEXT, pnl REAL, book TEXT, sleeve TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS fees_daily (date TEXT, kind TEXT, amount REAL, sleeve TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS bench_daily (date TEXT, name TEXT, value REAL);

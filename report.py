@@ -14,8 +14,23 @@ BENCH_LABELS = {"benchmark": "XIU", "EW_TSX60": "EW TSX 60", "FCCM.NE": "FCCM", 
 
 
 def load_series(db) -> pd.DataFrame:
-    """Daily NAV, cash and every benchmark as columns, indexed by date."""
+    """Daily NAV, cash and every benchmark as columns, indexed by date.
+
+    `aum` is the money actually in the fund. `nav` is the performance NAV: the value
+    of the original C$500,000 if no investor money had come in or gone out (returns
+    are chain-linked with each day's subscriptions taken out), so new money never
+    counts as performance."""
     nav = pd.read_sql("SELECT * FROM nav ORDER BY date", db, parse_dates=["date"]).set_index("date")
+    nav["aum"] = nav["nav"]
+    try:
+        fl = pd.read_sql("SELECT date, SUM(amount) AS amount FROM flows GROUP BY date", db, parse_dates=["date"])
+    except Exception:  # noqa: BLE001  (older ledgers have no flows table)
+        fl = pd.DataFrame()
+    if not fl.empty and not nav.empty:
+        f = fl.set_index("date")["amount"].reindex(nav.index).fillna(0.0)
+        a = nav["aum"]
+        r = ((a - f) / a.shift(1) - 1).fillna(a.iloc[0] / config.START_CAPITAL - 1)
+        nav["nav"] = config.START_CAPITAL * (1 + r).cumprod()
     b = pd.read_sql("SELECT * FROM bench_daily", db, parse_dates=["date"])
     if not b.empty:
         nav = nav.join(b.pivot_table(index="date", columns="name", values="value"))
@@ -153,6 +168,30 @@ def attribution(db, month: str) -> pd.DataFrame | None:
     return df.sort_values("Total", ascending=False)
 
 
+def desk_section(db, month: str) -> list[str]:
+    """Simulated shocks booked and investor money that arrived this month."""
+    import json as _json
+    import os as _os
+    out = []
+    ev = pd.read_sql("SELECT ticker, SUM(pnl) AS pnl, MIN(date) AS date FROM pnl_daily WHERE book='Event' AND "
+                     "substr(date,1,7)=? GROUP BY ticker", db, params=(month,))
+    fl = pd.read_sql("SELECT * FROM flows WHERE substr(date,1,7)=?", db, params=(month,))
+    if ev.empty and fl.empty:
+        return out
+    out += ["", "## Event desk and investors (simulated)", ""]
+    for r in ev.itertuples():
+        eid = r.ticker.replace("EVENT ", "")
+        p = _os.path.join("desk", "events", f"{eid}.json")
+        e = _json.load(open(p)) if _os.path.exists(p) else {}
+        choice = next((c["name"] for c in e.get("choices", []) if c["key"] == e.get("choice")), e.get("choice", ""))
+        out.append(f"- **{r.date}, simulated shock:** {e.get('headline', eid)} ({e.get('severity', '')}). "
+                   f"The manager chose \"{choice}\"; the move {e.get('path', '')}; result C${r.pnl:+,.0f}.")
+    for r in fl.itertuples():
+        out.append(f"- **{r.date}, new investor (fictional):** {r.party} subscribed C${r.amount:,.0f}. New money buys in "
+                   "at that day's NAV, so it does not count as performance.")
+    return out
+
+
 def write_letter(ledger: Ledger, month: str, out_dir: str = config.LETTERS_DIR) -> str | None:
     db = ledger.db
     nav = load_series(db)
@@ -248,8 +287,10 @@ def write_letter(ledger: Ledger, month: str, out_dir: str = config.LETTERS_DIR) 
 
     if multi:
         ss = {s["key"]: s for s in sleeve_stats(db)}
-        pnl_s = pd.read_sql("SELECT sleeve, SUM(pnl) AS pnl FROM pnl_daily WHERE substr(date,1,7)=? GROUP BY sleeve",
-                            db, params=(month,)).set_index("sleeve")["pnl"]
+        pnl_s = pd.read_sql("SELECT sleeve, SUM(pnl) AS pnl FROM pnl_daily WHERE substr(date,1,7)=? AND book != 'Event' "
+                            "GROUP BY sleeve", db, params=(month,)).set_index("sleeve")["pnl"]
+        ev_s = pd.read_sql("SELECT sleeve, SUM(pnl) AS pnl FROM pnl_daily WHERE substr(date,1,7)=? AND book = 'Event' "
+                           "GROUP BY sleeve", db, params=(month,)).set_index("sleeve")["pnl"]
         fee_s = pd.read_sql("SELECT sleeve, kind, SUM(amount) AS a FROM fees_daily WHERE substr(date,1,7)=? "
                             "GROUP BY sleeve, kind", db, params=(month,))
         cost_s = trades.groupby("sleeve")["cost"].sum() if not trades.empty else pd.Series(dtype=float)
@@ -262,13 +303,16 @@ def write_letter(ledger: Ledger, month: str, out_dir: str = config.LETTERS_DIR) 
                 L.append(f"| {s['name']} | C${s['nav']:,.0f} | {s['share']:.0%} ({s['target_share']:.0%}) | "
                          f"{_p(s['return'])} | {s['gross']:.0%} | {s['net']:+.0%} |")
         L += ["", "## Where the month's P&L came from (C$)", "",
-              "| Strategy | Positions | Trading costs | Borrow fees | Cash interest | Total |", "| --- | --- | --- | --- | --- | --- |"]
+              "| Strategy | Positions | Simulated events | Trading costs | Borrow fees | Cash interest | Total |",
+              "| --- | --- | --- | --- | --- | --- | --- |"]
         for k in config.SLEEVES:
             fk = fee_s[fee_s["sleeve"] == k].set_index("kind")["a"]
             pos_pnl, cst = pnl_s.get(k, 0.0), cost_s.get(k, 0.0)
             bor, intr = fk.get("borrow", 0.0), -fk.get("interest", 0.0)
-            L.append(f"| {config.SLEEVE_NAMES[k]} | {pos_pnl:+,.0f} | {-cst:+,.0f} | {-bor:+,.0f} | {intr:+,.0f} | "
-                     f"{pos_pnl - cst - bor + intr:+,.0f} |")
+            evp = ev_s.get(k, 0.0)
+            L.append(f"| {config.SLEEVE_NAMES[k]} | {pos_pnl:+,.0f} | {evp:+,.0f} | {-cst:+,.0f} | {-bor:+,.0f} | "
+                     f"{intr:+,.0f} | {pos_pnl + evp - cst - bor + intr:+,.0f} |")
+        L += desk_section(db, month)
         L += ["", "Capital is reset to the target shares on the first trading day of each quarter. Mock fees "
               "(2% management, 20% performance above a high-water mark) are shown for illustration only.", ""]
     elif ls:

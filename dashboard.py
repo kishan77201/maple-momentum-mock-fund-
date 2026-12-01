@@ -41,7 +41,8 @@ def _svg_chart(nav: pd.DataFrame, w=720, h=260, pad=36) -> str:
 
 def build(ledger: Ledger, out: str = "docs/index.html", phase: str = "live") -> str | None:
     db = ledger.db
-    nav = pd.read_sql("SELECT * FROM nav ORDER BY date", db, parse_dates=["date"]).set_index("date")
+    from report import load_series
+    nav = load_series(db)
     if nav.empty:
         return None
     last = nav.iloc[-1]
@@ -72,7 +73,7 @@ def build(ledger: Ledger, out: str = "docs/index.html", phase: str = "live") -> 
     from report import exposures
     x = exposures(db, asof)
     key = "sleeve" if multi else "sector"
-    wf = hold["value"] / last["nav"]                       # share of the whole fund
+    wf = hold["value"] / last["aum"]                       # share of the whole fund
     sec = hold.assign(L=wf.clip(lower=0), S=(-wf).clip(lower=0)).groupby(key)[["L", "S"]].sum()
     sec["N"] = sec["L"] - sec["S"]
     sec = sec.reindex(sec["N"].abs().sort_values(ascending=False).index)
@@ -82,7 +83,7 @@ def build(ledger: Ledger, out: str = "docs/index.html", phase: str = "live") -> 
     trade_rows = "".join(f"<tr><td style='white-space:nowrap'>{e(t.date)}</td>{tstrat(t)}<td style='white-space:nowrap'><b>{e(t.side)}</b> {t.shares:,} {e(t.ticker)} "
                          f"@ ${t.price:,.2f}</td><td>{e(t.rationale or '')}</td></tr>"
                          for t in trades.itertuples())
-    cards = [("NAV", f"C${last['nav']:,.0f}"), ("Fund return", f"{f_ret:+.2%}"),
+    cards = [("Assets", f"C${last['aum']:,.0f}"), ("Fund return", f"{f_ret:+.2%}"),
              ("XIU return", f"{b_ret:+.2%}"), ("Excess", f"{f_ret - b_ret:+.2%}"),
              ("Volatility (ann.)", "n/a" if np.isnan(vol) else f"{vol:.1%}"), ("Max drawdown", f"{mdd:.1%}"),
              ("Long / short", f"{x['long']:.0%} / {x['short'] + x['hedge']:.0%}"), ("Net exposure", f"{x['net']:+.0%}")]

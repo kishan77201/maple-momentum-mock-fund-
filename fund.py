@@ -44,7 +44,7 @@ def _reset_capital(base: Ledger, d: str) -> None:
 
 
 def run_fund_day(base: Ledger, prices: pd.DataFrame, date: pd.Timestamp, explain,
-                 opens: pd.DataFrame | None = None, stage: str = "full") -> dict:
+                 opens: pd.DataFrame | None = None, stage: str = "full", desk_phase: str | None = None) -> dict:
     d = date.strftime("%Y-%m-%d")
     hist = prices.loc[prices.index < date]
     yday = hist.ffill().iloc[-1]
@@ -53,6 +53,11 @@ def run_fund_day(base: Ledger, prices: pd.DataFrame, date: pd.Timestamp, explain
         base.set("inception", d)
     elif base.get("opened") != d and _quarter_start(date, hist.index[-1]):
         _reset_capital(base, d)
+    if desk_phase and not inception and base.get("opened") != d:
+        import desk                                   # simulated shocks and new investor money
+        booked = desk.book_pending(base, d, desk_phase)
+        if booked:
+            print(f"  desk: booked {', '.join(booked)}")
 
     navs, trades = {}, 0
     for k, led in sleeves(base).items():

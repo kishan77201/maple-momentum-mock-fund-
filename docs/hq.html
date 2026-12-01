@@ -128,6 +128,7 @@ details.report .body h1{font:400 1.6rem var(--serif)} details.report .body h2{fo
 .legend{display:flex;flex-wrap:wrap;gap:20px;font:500 .85rem var(--sans);color:var(--muted);margin:12px 2px 0}
 .legend i{display:inline-block;width:20px;height:2px;margin-right:7px;vertical-align:middle}
 .alloc{display:flex;height:10px;gap:2px;margin:0 0 20px}
+h3.minor{font:600 .95rem var(--sans);margin:28px 0 10px}
 i.sw{display:inline-block;width:9px;height:9px;margin-right:10px}
 .chartnote{color:var(--muted);font-size:.86rem;margin:12px 0 0;max-width:80ch}
 footer{background:var(--night);color:rgba(233,238,235,.62);font-size:.84rem;padding:36px 0 44px}
@@ -205,6 +206,15 @@ footer p{max-width:70em;margin:0}
       <p class="sub">Each strategy runs on its own capital. Live columns fill in once the beta trades; backtest columns are simulated on real prices since January 2021, after costs, borrow and cash interest.</p>
       <div class="alloc" id="alloc" role="img" aria-label="Capital split between strategies"></div>
       <div class="scroll"><table id="strat"><thead><tr><th>Strategy</th><th class="n">Target</th><th class="n">Capital now</th><th class="n">Return</th><th class="n">Gross</th><th class="n">Backtest / yr</th><th class="n">Sharpe</th><th class="n">Worst drop</th><th class="n">Corr. XIU</th></tr></thead><tbody></tbody></table></div>
+    </section>
+
+    <section aria-labelledby="h-desk" id="desk-sec" hidden>
+      <h2 id="h-desk">Event desk and investor outreach</h2>
+      <p class="sub" id="desk-sub"></p>
+      <h3 class="minor">Simulated market shocks</h3>
+      <div class="scroll"><table id="desk-events"><thead><tr><th class="n">Date</th><th>Event</th><th>Manager's choice</th><th>What happened</th><th class="n">Result</th><th>Best in hindsight</th></tr></thead><tbody></tbody></table></div>
+      <h3 class="minor">Pitch meetings</h3>
+      <div class="scroll"><table id="desk-pitches"><thead><tr><th class="n">Date</th><th>Prospect</th><th>Type</th><th class="n">Discussed</th><th>Outcome</th><th class="n">Committed</th><th>Fees</th></tr></thead><tbody></tbody></table></div>
     </section>
 
     <section aria-labelledby="h-chart">
@@ -351,7 +361,7 @@ function renderPublic(hq, site) {
   figs.replaceChildren();
   if (site && (phase === 'beta' || phase === 'live')) {
     $('#status-sub').textContent = `${phase === 'beta' ? 'Beta' : 'Live'} results since ${site.inception}, updated ${fmtDate(site.asof)}.`;
-    add(money(site.nav), 'Net asset value');
+    add(money(site.aum ?? site.nav), 'Assets under management');
     add(pct(site.fund_return), 'Fund return');
     add(pct(site.xiu_return), 'XIU, same period');
     add(pct(site.exposure.net, 0), `Net exposure (${plainPct(site.exposure.long)} long, ${plainPct(site.exposure.short + site.exposure.hedge)} short)`);
@@ -378,6 +388,7 @@ function renderPublic(hq, site) {
     }
   }
   renderStrategies(hq, site);
+  renderDesk(hq);
   setupChart(hq, site);
   const tl = $('#milestones');
   tl.replaceChildren(...hq.milestones.map((m) => { const li = el('li', m.status); li.append(el('span', 'd', fmtDate(m.date)), el('span', '', m.label)); return li; }));
@@ -397,6 +408,34 @@ function renderPublic(hq, site) {
   fillTable('#rules', hq.rules, [['rule'], ['setting'], ['when', null, 'muted']]);
   fillTable('#library', hq.library, [['name'], ['kind', null, 'muted'], ['cadence', null, 'muted']]);
   fillTable('#autos', hq.automations, [['name'], ['schedule', null, 'muted'], ['does', null, 'muted']]);
+}
+
+// ---------- event desk and outreach (simulated)
+function renderDesk(hq) {
+  const d = hq.desk;
+  const sec = $('#desk-sec');
+  if (!d || (!d.events.length && !d.pitches.length)) { sec.hidden = true; return; }
+  sec.hidden = false;
+  $('#desk-sub').textContent = `Reputation ${d.reputation.toFixed(0)} of 100. Simulated shock results booked so far: ${money(d.event_pnl).replace('C$-', '−C$')}. Investor money committed: ${money(d.committed)}. Every event and investor here is simulated or fictional.`;
+  const ev = $('#desk-events tbody');
+  ev.replaceChildren(...d.events.slice().reverse().map((e) => {
+    const tr = el('tr');
+    const ch = (e.choices || []).find((c) => c.key === e.choice);
+    tr.append(el('td', 'n', fmtDate(e.created)), el('td', '', e.headline),
+      el('td', '', e.status === 'open' ? 'Waiting for the manager' : `${e.choice}: ${ch ? ch.name : ''}`),
+      el('td', '', e.status === 'open' ? '—' : `The move ${e.path}`),
+      el('td', 'n', e.result == null ? '—' : money(e.result).replace('C$-', '−C$')),
+      el('td', '', e.best_choice_in_hindsight || '—'));
+    return tr;
+  }));
+  const pi = $('#desk-pitches tbody');
+  pi.replaceChildren(...d.pitches.slice().reverse().map((p) => {
+    const tr = el('tr');
+    tr.append(el('td', 'n', fmtDate(p.created)), el('td', '', `${p.name} (fictional)`), el('td', '', p.type),
+      el('td', 'n', money(p.ask)), el('td', '', p.status === 'negotiation' ? 'Fee negotiation open' : p.outcome),
+      el('td', 'n', p.amount ? money(p.amount) : '—'), el('td', '', p.fees || '—'));
+    return tr;
+  }));
 }
 
 // ---------- strategies

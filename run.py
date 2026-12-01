@@ -135,7 +135,8 @@ def _run_phase(name, db, start, end, prices, explain, letters_dir, opens=None, s
             and (not end or today < pd.Timestamp(end)) and today not in dates):
         todo.append((today, "open"))
     for dt, st in todo:
-        res = _step()(ledger, prices, dt, explain, opens, st)
+        res = (run_fund_day(ledger, prices, dt, explain, opens, st, desk_phase=name) if config.multi()
+               else run_day(ledger, prices, dt, explain, opens, st))
         when = "at the open, NAV marked at the open" if st == "open" else "NAV at the close"
         print(f"[{name}] {res['date']}: {res['trades']} trade(s) {when}: C${res['nav']:,.2f}"
               + (" [rebalance]" if res["rebalance"] else ""))
@@ -298,6 +299,25 @@ def _write_curves(curves, path, start, demo):
     print(f"Saved {len(pts)} weekly points to {path}")
 
 
+def cmd_desk(args):
+    import desk
+    if args.action == "status":
+        out = desk.summary()
+    elif args.action == "roll":
+        out = desk.roll()
+    elif args.action == "event":
+        out = desk.start_event(args.kind, args.severity)
+    elif args.action == "pitch":
+        out = desk.hold_pitch()
+    else:
+        if not (args.item and args.choice):
+            raise SystemExit("usage: run.py desk choose <id> <A|B|C|D>")
+        out = desk.choose(args.item, args.choice)
+    out.pop("scenarios", None) if isinstance(out, dict) else None
+    print(json.dumps(out, indent=1, default=float))
+    sitebuild.build(config.DB_PATH)
+
+
 def cmd_letter(args):
     path = write_letter(Ledger(args.db), args.month)
     print(path or f"No NAV data for {args.month}.")
@@ -310,6 +330,12 @@ def cmd_site(args):
 def main():
     ap = argparse.ArgumentParser(description=config.FUND_NAME)
     sub = ap.add_subparsers(dest="cmd", required=True)
+    d = sub.add_parser("desk", help="simulated market shocks and investor outreach")
+    d.add_argument("action", choices=["status", "roll", "event", "pitch", "choose"])
+    d.add_argument("item", nargs="?", help="event or pitch id (for choose)")
+    d.add_argument("choice", nargs="?", help="A, B, C or D (for choose)")
+    d.add_argument("--kind", help="event type, e.g. oil_crash")
+    d.add_argument("--severity", choices=["mild", "moderate", "severe"])
     for name in ("daily", "backtest", "compare", "letter", "site"):
         p = sub.add_parser(name)
         p.add_argument("--db", default="backtest.db" if name == "backtest" else config.DB_PATH)
@@ -329,7 +355,7 @@ def main():
             p.add_argument("--month", required=True, help="YYYY-MM")
     args = ap.parse_args()
     {"daily": cmd_daily, "backtest": cmd_backtest, "compare": cmd_compare,
-     "letter": cmd_letter, "site": cmd_site}[args.cmd](args)
+     "letter": cmd_letter, "site": cmd_site, "desk": cmd_desk}[args.cmd](args)
 
 
 if __name__ == "__main__":

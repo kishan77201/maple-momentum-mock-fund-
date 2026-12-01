@@ -158,6 +158,14 @@ def sleeve_backtest(path: str = os.path.join("research", "rule_comparison.md")) 
     return out
 
 
+def _desk():
+    try:
+        import desk
+        return desk.summary()
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def _curve(path: str = os.path.join("research", "backtest_curve.json")):
     if not os.path.exists(path):
         return None
@@ -186,6 +194,7 @@ def build(today: dt.date | None = None) -> None:
                  "sleeves": [{"key": k, "name": config.SLEEVE_NAMES[k], "share": w} for k, w in config.SLEEVES.items()]
                  if config.multi() else []},
         "sleeve_backtest": sleeve_backtest(),
+        "desk": _desk(),
         "rules": rules(),
         "comparison": comparison(),
         "milestones": milestones,

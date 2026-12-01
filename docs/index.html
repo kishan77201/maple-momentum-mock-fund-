@@ -365,7 +365,7 @@ function renderPerf(s) {
   }
   const x = s.exposure || {};
   const figs = [
-    ["Net asset value", fmtMoney(s.nav)], [`Fund since ${s.inception}`, fmtPct(s.fund_return)],
+    ["Assets under management", fmtMoney(s.aum ?? s.nav)], [`Fund since ${s.inception}`, fmtPct(s.fund_return)],
     ["After mock 2-and-20 fees", fmtPct(s.net_fees_return)], ["XIU over the same period", fmtPct(s.xiu_return)],
     [`Net exposure (${Math.round((x.long ?? 0) * 100)}% long, ${Math.round((x.short ?? 0) * 100)}% short)`, fmtPct(x.net ?? 0, 0)],
     ["Largest drop from a peak", fmtPct(s.max_drawdown)]];
@@ -373,7 +373,7 @@ function renderPerf(s) {
     + (s.series.length >= 2 ? `<div class="chart">${chart(s.series)}
       <div class="legend"><span><i style="background:${COLORS.nav}"></i>Fund</span><span><i style="background:${COLORS.xiu}"></i>XIU</span><span><i style="background:${COLORS.ew}"></i>${esc(s.alt_label || "Equal-weight TSX 60")}</span></div></div>` : "")
     + (s.sleeves && s.sleeves.length ? `<table class="sleeves"><thead><tr><th>Strategy</th><th class="n">Capital</th><th class="n">Share (target)</th><th class="n">Return</th><th class="n">Gross</th><th class="n">Net</th></tr></thead><tbody>${s.sleeves.map(x => `<tr><td>${esc(x.name)}</td><td class="n">${fmtMoney(x.nav)}</td><td class="n">${Math.round(x.share * 100)}% (${Math.round(x.target_share * 100)}%)</td><td class="n">${fmtPct(x.return)}</td><td class="n">${Math.round(x.gross * 100)}%</td><td class="n">${fmtPct(x.net, 0)}</td></tr>`).join("")}</tbody></table>` : "")
-    + `<p class="source">As of ${fmtDate(s.asof)}. Growth of 100 since inception, after trading costs and borrow fees. Source: Yahoo Finance prices.</p>`;
+    + `<p class="source">As of ${fmtDate(s.asof)}. Growth of 100 since inception, after trading costs and borrow fees. Source: Yahoo Finance prices.${s.event_pnl ? ` Includes C$${Math.round(s.event_pnl).toLocaleString("en-CA")} from simulated market-shock exercises on the event desk.` : ""}</p>`;
 }
 
 function renderBanner(s) {
