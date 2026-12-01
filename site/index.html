@@ -214,7 +214,7 @@ dialog .btn{background:var(--spruce);color:#fff;border-color:var(--spruce);curso
           <dt>Above 200-day average</dt><dd>Yes</dd>
         </dl>
         <p class="why" id="t-why">Bought because it ranked fourth of the 38 TSX 60 stocks trading above their 200-day average on risk-adjusted momentum, filling an open slot.</p>
-        <div class="stamp" id="t-stamp">Illustrative example. Real trades appear here from the market open on December 7, 2026.</div>
+        <div class="stamp" id="t-stamp">Illustrative example. Real trades appear here from the market open on December 1, 2026.</div>
       </article>
     </div>
 
@@ -360,7 +360,7 @@ function chart(rows) {
 function renderPerf(s) {
   const el = document.getElementById("perf");
   if (!s || s.phase === "prelaunch" || !s.series) {
-    el.innerHTML = `<div class="notice"><p>No track record yet. The multi-strategy beta makes its first trades at the market open on December 7, 2026, and the official record starts on January 4, 2027. Until then this space stays empty on purpose: a backtest is a hypothesis, not a result.</p></div>`;
+    el.innerHTML = `<div class="notice"><p>No track record yet. The multi-strategy beta makes its first trades at the market open on December 1, 2026, and the official record starts on January 4, 2027. Until then this space stays empty on purpose: a backtest is a hypothesis, not a result.</p></div>`;
     return;
   }
   const x = s.exposure || {};
@@ -405,7 +405,7 @@ function renderFeed(s) {
       text: "Eight versions of the fund backtested on real prices since 2021, including each strategy on its own, no leverage and double costs." },
     { date: "2026-11-30", cat: "Fund update", title: "Maple Momentum becomes a multi-strategy fund", href: "#strategies",
       text: "Global macro and quantitative trading now take 65% of the capital, alongside long/short equity and merger arbitrage." },
-    { date: "2026-12-07", cat: "Fund update", title: "The beta begins at the market open", href: "#strategies",
+    { date: "2026-12-01", cat: "Fund update", title: "The beta begins at the market open", href: "#strategies",
       text: "A shakedown on real prices through December. The official track record starts fresh on January 4, 2027." },
   ];
   const t = s && s.latest_trade;
