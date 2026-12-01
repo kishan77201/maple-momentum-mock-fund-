@@ -6,6 +6,8 @@
   python run.py compare  --start 2021-01-04   # test rule variants side by side
   python run.py letter --month 2027-01
   python run.py site                  # rebuild the website in docs/
+  python run.py borrow                # today's stock-borrow fees and availability (Interactive Brokers)
+  python run.py broker sync|fills|status   # Interactive Brokers paper account (see broker.py)
   add --demo to use synthetic prices (no internet needed), --llm for AI rationales
 """
 from __future__ import annotations
@@ -161,6 +163,8 @@ def cmd_daily(args):
     start = (pd.Timestamp.today() - pd.Timedelta(days=600)).strftime("%Y-%m-%d")
     stage = getattr(args, "stage", "close")
     prices, opens = _bars(args, start, intraday=(stage == "open"))
+    import broker
+    opens = broker.apply_fills(opens, toronto_today())     # live mode: real broker fill prices
     live_start = args.start or config.LIVE_START
     n = 0
     if config.BETA_START and not args.start:
@@ -198,6 +202,8 @@ VARIANTS = [  # (name, config overrides, curve key for the HQ chart)
     ("Quant weekly only", {"QUANT_REBALANCE": "weekly"}, None),
     ("Macro at 10% vol only", {"MACRO_TARGET_VOL": 0.10}, None),
     ("Double costs + 2% borrow", {"COST_BPS": 20, "ETF_COST_BPS": 10, "BORROW_COST": 0.02}, None),
+    ("Per-stock costs over the whole backtest (spread + impact + commissions; from 2027-01-04 live)",
+     {"COST_MODEL": "liquidity", "COST_MODEL_START": "2000-01-01"}, None),
     ("Previous design: TSX long/short only", {"STRATEGY": "long_short"}, "alt"),
 ]
 
@@ -320,6 +326,30 @@ def cmd_desk(args):
     sitebuild.build(config.DB_PATH)
 
 
+def cmd_borrow(args):
+    import costs
+    from data import tickers_needed
+    n = costs.fetch_borrow(tickers_needed(), toronto_today().strftime("%Y-%m-%d"))
+    print(f"Saved borrow fees and availability for {n} ticker(s) to {config.BORROW_FILE}")
+
+
+def cmd_broker(args):
+    import broker
+    if args.action == "status":
+        print(json.dumps(broker.status(), indent=1, default=float))
+        return
+    if not broker.enabled():
+        print("Broker not connected (set the IBKR_USERNAME and IBKR_PASSWORD secrets); nothing to do.")
+        return
+    today = toronto_today()
+    if args.action == "fills":
+        broker.cmd_fills(today)
+        return
+    start = (pd.Timestamp.today() - pd.Timedelta(days=600)).strftime("%Y-%m-%d")
+    prices, opens = _bars(args, start)
+    broker.cmd_sync(prices, today, make_explainer(False), opens)
+
+
 def cmd_letter(args):
     path = write_letter(Ledger(args.db), args.month)
     print(path or f"No NAV data for {args.month}.")
@@ -338,6 +368,10 @@ def main():
     d.add_argument("choice", nargs="?", help="A, B, C or D (for choose)")
     d.add_argument("--kind", help="event type, e.g. oil_crash")
     d.add_argument("--severity", choices=["mild", "moderate", "severe"])
+    b = sub.add_parser("broker", help="Interactive Brokers paper account")
+    b.add_argument("action", choices=["sync", "fills", "status"])
+    b.add_argument("--demo", action="store_true")
+    sub.add_parser("borrow", help="fetch today's stock-borrow fees and availability")
     for name in ("daily", "backtest", "compare", "letter", "site"):
         p = sub.add_parser(name)
         p.add_argument("--db", default="backtest.db" if name == "backtest" else config.DB_PATH)
@@ -357,7 +391,8 @@ def main():
             p.add_argument("--month", required=True, help="YYYY-MM")
     args = ap.parse_args()
     {"daily": cmd_daily, "backtest": cmd_backtest, "compare": cmd_compare,
-     "letter": cmd_letter, "site": cmd_site, "desk": cmd_desk}[args.cmd](args)
+     "letter": cmd_letter, "site": cmd_site, "desk": cmd_desk, "borrow": cmd_borrow,
+     "broker": cmd_broker}[args.cmd](args)
 
 
 if __name__ == "__main__":

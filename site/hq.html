@@ -216,6 +216,15 @@ footer p{max-width:70em;margin:0}
       <div class="scroll"><table id="stress"><thead><tr><th>Crisis (real prices)</th><th class="n">Fund result</th><th class="n">Share of assets</th><th class="n">XIU in the crisis</th></tr></thead><tbody></tbody></table></div>
     </section>
 
+    <section aria-labelledby="h-exec" id="exec-sec">
+      <h2 id="h-exec">Execution and costs</h2>
+      <p class="sub" id="exec-sub"></p>
+      <div id="exec-recon" hidden>
+        <h3 class="minor">Daily reconciliation with the broker</h3>
+        <div class="scroll"><table id="recon"><thead><tr><th class="n">Date</th><th class="n">Shares off</th><th class="n">Avg. slippage</th><th class="n">Commissions</th><th>Books used</th></tr></thead><tbody></tbody></table></div>
+      </div>
+    </section>
+
     <section aria-labelledby="h-desk" id="desk-sec" hidden>
       <h2 id="h-desk">Event desk and investor outreach</h2>
       <p class="sub" id="desk-sub"></p>
@@ -397,6 +406,7 @@ function renderPublic(hq, site) {
   }
   renderStrategies(hq, site);
   renderDesk(hq);
+  renderExec(hq);
   renderRisk(site);
   setupChart(hq, site);
   const tl = $('#milestones');
@@ -433,6 +443,33 @@ function renderRisk(site) {
       el('td', 'n', s.xiu == null ? '—' : pct(s.xiu)));
     return tr;
   }));
+}
+
+// ---------- execution: cost model and the Interactive Brokers paper account
+function renderExec(hq) {
+  const x = hq.execution;
+  const sec = $('#exec-sec');
+  if (!x) { sec.hidden = true; return; }
+  const costs = `From ${fmtDate(x.cost_start)}, every order pays half its own bid-ask spread, market impact that grows with its share of the stock's daily volume, and Interactive Brokers commissions; orders are capped at ${plainPct(x.max_adv)} of daily volume, and each short pays its own borrow fee and needs shares available to borrow. Before then, flat rates.`;
+  if (!x.connected) {
+    $('#exec-sub').textContent = `Broker: the Interactive Brokers paper account is not connected yet. Once it is, every evening the fund sends the next morning's orders to it as market-on-open orders and reconciles positions and fill prices the next evening. ${costs}`;
+    return;
+  }
+  const l = x.latest;
+  const live = x.mode === 'live';
+  $('#exec-sub').textContent = `Broker: Interactive Brokers paper account, ${live ? `real fill prices used in the books from ${fmtDate(x.live_start)}` : 'shadow mode (reconciled, books use modelled fills)'}.` +
+    (l ? ` Last check ${fmtDate(l.date)}: ${l.breaks.length} position difference(s), average slippage ${l.avg_slippage_bps == null ? '—' : l.avg_slippage_bps.toFixed(1) + ' bp'} against the opening price.` : '') +
+    (x.next_orders ? ` ${x.next_orders.count} order(s) queued for ${fmtDate(x.next_orders.for)}.` : '') + ` ${costs}`;
+  if (x.history && x.history.length) {
+    $('#exec-recon').hidden = false;
+    $('#recon tbody').replaceChildren(...x.history.slice().reverse().map((h) => {
+      const tr = el('tr');
+      tr.append(el('td', 'n', fmtDate(h.date)), el('td', 'n', plainPct(h.shares_off_pct, 1)),
+        el('td', 'n', h.avg_slippage_bps == null ? '—' : h.avg_slippage_bps.toFixed(1) + ' bp'),
+        el('td', 'n', money(h.commissions)), el('td', '', h.mode === 'live' ? 'Broker fills' : 'Modelled (shadow)'));
+      return tr;
+    }));
+  }
 }
 
 // ---------- event desk and outreach (simulated)

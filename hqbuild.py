@@ -33,6 +33,8 @@ AUTOMATIONS = [
     ("Evening close run", "Weekdays, 5:30 pm Toronto", "Runs the tests, marks the fund at the close, writes letters, rebuilds this site"),
     ("Rule comparison", "Whenever the rules change", "Backtests every version of the rules on real prices"),
     ("Weekly research note", "Saturdays, 7:32 am Toronto", "Fund review, market news, opportunities and threats, emerging themes, week ahead"),
+    ("Borrow fees", "Weekdays, with the evening run", "Saves each stock's borrow fee and shares available to short from Interactive Brokers' public list"),
+    ("Broker sync", "Weekdays: evening and morning", "Evening: reconciles with the Interactive Brokers paper account and sends tomorrow's on-open orders. Morning: reads the fills"),
 ]
 
 MILESTONES = [  # (date, label)
@@ -42,7 +44,8 @@ MILESTONES = [  # (date, label)
     ("2026-11-30", "Switch to a multi-strategy fund: macro, quant, long/short equity, merger arbitrage"),
     (config.BETA_START, "Multi-strategy beta makes its first trades at the market open"),
     ("2026-12-05", "First weekly research note"),
-    (config.LIVE_START, "Official track record starts; December beta letter published"),
+    ("2026-12-01", "Per-stock trading costs and the Interactive Brokers link built; broker starts in shadow mode once the account is connected"),
+    (config.LIVE_START, "Official track record starts, with per-stock costs and real broker fills; December beta letter published"),
     ("2027-02-01", "First official monthly letter (January)"),
 ]
 
@@ -73,8 +76,17 @@ def multi_rules() -> list[tuple]:
                              f"spread, up to {_pct(config.DEAL_MAX_WEIGHT)} each; the rest in a merger-arbitrage ETF", "Weekly"),
         ("Deal exits", f"When a deal completes or breaks, under {config.DEAL_TAKE:.1%} of spread is left, or the target "
                        f"falls {_pct(config.DEAL_BREAK_STOP)} below entry", "Daily"),
-        ("Costs and cash", f"{config.ETF_COST_BPS:g} bp per ETF trade, {config.COST_BPS:g} bp per stock trade, "
-                           f"{_pct(config.BORROW_COST)} a year borrow on shorts; cash earns the T-bill rate", "Every trade"),
+        ("Costs and cash", f"Until {config.COST_MODEL_START}: {config.ETF_COST_BPS:g} bp per ETF trade, {config.COST_BPS:g} bp "
+                           f"per stock trade, {_pct(config.BORROW_COST)} a year borrow on shorts. From {config.COST_MODEL_START}: "
+                           "each order pays half its own bid-ask spread, market impact by its share of daily volume, and "
+                           "Interactive Brokers commissions; each short pays its own borrow fee. Cash earns the Bank of "
+                           "Canada rate", "Every trade"),
+        ("Order limits", f"From {config.COST_MODEL_START}: at most {config.MAX_ADV_SHARE:.0%} of a stock's daily volume per "
+                         "order; shorts only up to the shares available to borrow", "Every trade"),
+        ("Broker", "Orders mirrored to an Interactive Brokers paper account as market-on-open orders and reconciled "
+                   f"every evening; from {config.BROKER_LIVE_START} the books use its real fill prices"
+                   if config.BROKER_MODE == "live" else "Orders mirrored to an Interactive Brokers paper account "
+                   "and reconciled every evening", "Daily"),
         ("Rule changes", "Only between months, backtested and logged", "Governance"),
     ]
 
@@ -166,6 +178,17 @@ def _desk():
         return None
 
 
+def _execution():
+    try:
+        import broker
+        st = broker.status()
+    except Exception:  # noqa: BLE001
+        st = {}
+    return {**st, "connected": bool(st.get("latest") or st.get("next_orders")),
+            "cost_model": config.COST_MODEL, "cost_start": config.COST_MODEL_START,
+            "max_adv": config.MAX_ADV_SHARE}
+
+
 def _curve(path: str = os.path.join("research", "backtest_curve.json")):
     if not os.path.exists(path):
         return None
@@ -195,6 +218,7 @@ def build(today: dt.date | None = None) -> None:
                  if config.multi() else []},
         "sleeve_backtest": sleeve_backtest(),
         "desk": _desk(),
+        "execution": _execution(),
         "rules": rules(),
         "comparison": comparison(),
         "milestones": milestones,

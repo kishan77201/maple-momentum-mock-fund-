@@ -112,8 +112,41 @@ TARGET_VOL = 0.10                   # annualized
 VOL_TARGET_LOOKBACK = 126           # ~6 months of daily returns
 
 # --- Execution ----------------------------------------------------------
-COST_BPS = float(os.environ.get("FUND_COST_BPS", "10"))  # base case per trade, each side;
+COST_BPS = float(os.environ.get("FUND_COST_BPS", "10"))  # flat cost per trade, each side (cost model "flat");
                                     # stress-tested at 20 and 30 bps by `run.py compare`
+
+# Cost model per order (costs.py). "flat": the bp rates above for every trade.
+# "liquidity": each order pays half the stock's own bid-ask spread (estimated from
+# daily highs and lows), a market-impact charge that grows with the square root
+# of the order's share of daily trading volume, and broker commissions; shorts
+# pay that stock's own borrow fee and are capped by shares available to borrow
+# (Interactive Brokers' public short-stock file). Applies to trading days on or
+# after COST_MODEL_START; a rule change, so it starts with the official record.
+COST_MODEL = os.environ.get("FUND_COST_MODEL", "liquidity")
+COST_MODEL_START = os.environ.get("FUND_COST_MODEL_START", "2027-01-04")
+SPREAD_LOOKBACK = 21                # days of highs/lows used to estimate the spread
+ADV_LOOKBACK = 20                   # days of volume for average daily traded value
+IMPACT_COEF = 0.7                   # square-root impact: cost = 0.7 x daily vol x sqrt(order / daily value)
+MIN_HALF_SPREAD_BPS = 0.5           # floors and caps on the estimates (bp of trade value)
+MAX_HALF_SPREAD_BPS = 75.0
+MAX_ORDER_COST_BPS = 150.0
+MAX_ADV_SHARE = 0.10                # an order is cut to 10% of the stock's average daily volume
+# Interactive Brokers Pro fixed commissions: per share, with a minimum and a cap (% of trade value)
+COMMISSION = {"CAD": (0.01, 1.00, 0.005), "USD": (0.005, 1.00, 0.01)}
+BORROW_FILE = os.path.join("data", "borrow.csv")    # daily snapshots of IBKR borrow fees and availability
+BORROW_MAX_AGE_DAYS = 10            # older snapshots are ignored (the flat BORROW_COST is used instead)
+
+# Interactive Brokers paper account (broker.py). "off": not used. "shadow": the
+# ledger's orders are mirrored to the paper account and reconciled every day, but
+# the books keep modelled fills. "live": shadow until BROKER_LIVE_START, then the
+# books use the broker's real opening-auction fill prices wherever it has them
+# (Yahoo's opening price if the broker could not be reached that morning).
+BROKER_MODE = os.environ.get("FUND_BROKER_MODE", "live")
+BROKER_LIVE_START = os.environ.get("FUND_BROKER_LIVE_START", "2027-01-04")
+BROKER_HOST = os.environ.get("IBKR_HOST", "127.0.0.1")
+BROKER_PORT = int(os.environ.get("IBKR_PORT", "4002"))       # IB Gateway paper port
+BROKER_CLIENT_ID = int(os.environ.get("IBKR_CLIENT_ID", "17"))
+BROKER_DIR = os.path.join("data", "broker")
 
 # --- Reporting ----------------------------------------------------------
 # Set to the current 3-month Government of Canada T-bill yield (e.g. 0.0275 for 2.75%).

@@ -22,6 +22,7 @@ import numpy as np
 import pandas as pd
 
 import config
+import costs
 from ledger import Ledger
 from strategy import exposure_scale, score_universe, select, select_shorts
 from universe import members_on, sector_of
@@ -163,14 +164,13 @@ def _open(ledger, hist, yday, fill, date, d, explain, at="market open", strategy
             ledger.cash = ledger.cash - carry
             ledger.add_fee(d, "fx_hedge", carry)
 
-    short_value = 0.0
+    fee = 0.0
     for t, p in ledger.positions().items():
         ledger.add_pnl(d, t, p["shares"] * (fill[t] - yday[t]), book_of(t, p["shares"]))
         ledger.update_peak(t, float(yday[t]))
-        if p["shares"] < 0:
-            short_value += -p["shares"] * yday[t]
-    if short_value and config.BORROW_COST:
-        fee = short_value * config.BORROW_COST / 252
+        if p["shares"] < 0:                               # each short pays its own stock's borrow fee
+            fee += -p["shares"] * yday[t] * costs.borrow_rate(t, date) / 252
+    if fee > 0.005:
         ledger.cash = ledger.cash - fee
         ledger.add_fee(d, "borrow", fee)
     pos = ledger.positions()
@@ -417,7 +417,8 @@ def _order(t, delta, current, rule, facts):
 # ---------------------------------------------------------------- execution
 def _execute(ledger: Ledger, orders, today, nav, d, min_cash=True, cost_bps=None):
     """Sells and short sales first (they raise cash), then covers, then long buys."""
-    cost_rate = (config.COST_BPS if cost_bps is None else cost_bps) / 10_000
+    flat_bps = config.COST_BPS if cost_bps is None else cost_bps
+    cost_rate = flat_bps / 10_000
     done = []
     first = [o for o in orders if o["delta"] < 0]
     covers = [o for o in orders if o["delta"] > 0 and o["action"] == "COVER"]
@@ -436,10 +437,22 @@ def _execute(ledger: Ledger, orders, today, nav, d, min_cash=True, cost_bps=None
             delta = min(delta, math.floor(max(spendable, 0) / (px * (1 + cost_rate))))
             if delta < o["delta"]:
                 o["facts"]["note"] = f"order cut from {o['delta']} to {delta} shares by the 2% minimum-cash rule"
+        cap = costs.max_shares(t, px, d)                    # orders cut to 10% of daily volume
+        if cap is not None and abs(delta) > cap:
+            o["facts"]["note"] = (f"order cut from {abs(delta)} to {cap} shares: at most "
+                                  f"{config.MAX_ADV_SHARE:.0%} of the stock's average daily trading volume")
+            delta = cap if delta > 0 else -cap
+        if delta < 0 and cur <= 0:                           # a new or larger short needs shares to borrow
+            avail = costs.borrow_available(t, d)
+            if avail is not None and -delta > avail:
+                o["facts"]["note"] = (f"short cut from {-delta} to {avail} shares: only {avail} available "
+                                      "to borrow (Interactive Brokers short-stock list)")
+                delta = -avail
         if delta == 0:
             continue
         value = abs(delta) * px
-        cost = value * cost_rate
+        cost, breakdown = costs.order_cost(t, delta, px, d, flat_bps)
+        o["facts"]["cost_detail"] = breakdown
         ledger.cash = ledger.cash - delta * px - cost
         new = cur + delta
         if p and abs(new) > abs(cur):                        # adding to the same side: average in

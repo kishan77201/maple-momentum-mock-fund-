@@ -19,6 +19,9 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
+    env:
+      IBKR_USERNAME: ${{ secrets.IBKR_USERNAME }}   # Interactive Brokers paper account (optional)
+      IBKR_PASSWORD: ${{ secrets.IBKR_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,6 +36,26 @@ jobs:
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: python run.py daily --llm
+      - name: Borrow fees and availability (Interactive Brokers short-stock list)
+        continue-on-error: true
+        run: python run.py borrow
+      - name: Start IB Gateway (paper account)
+        if: env.IBKR_USERNAME != ''
+        continue-on-error: true
+        run: |
+          docker run -d --name ibgw -p 127.0.0.1:4002:4004 \
+            -e TWS_USERID="$IBKR_USERNAME" -e TWS_PASSWORD="$IBKR_PASSWORD" \
+            -e TRADING_MODE=paper -e READ_ONLY_API=no -e TIME_ZONE=America/Toronto \
+            ghcr.io/gnzsnz/ib-gateway:stable
+          for i in $(seq 1 40); do (echo > /dev/tcp/127.0.0.1/4002) 2>/dev/null && break; sleep 5; done
+          sleep 30   # the API accepts connections a little after the port opens
+      - name: Reconcile with the broker and send tomorrow's on-open orders
+        if: env.IBKR_USERNAME != ''
+        continue-on-error: true
+        run: python run.py broker sync
+      - name: Stop IB Gateway
+        if: always() && env.IBKR_USERNAME != ''
+        run: docker rm -f ibgw || true
       - name: Commit results
         run: |
           git config user.name "fund-bot"

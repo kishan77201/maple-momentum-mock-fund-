@@ -15,6 +15,7 @@ from universe import all_tickers
 
 CACHE = os.path.join("data", "prices.csv.gz")
 OPEN_CACHE = os.path.join("data", "opens.csv.gz")
+HLV_CACHE = {k: os.path.join("data", f"{k}.csv.gz") for k in ("highs", "lows", "volumes")}
 
 
 def tickers_needed() -> list[str]:
@@ -69,11 +70,18 @@ def load_bars(start: str, end: str | None = None, intraday: bool = False):
         opens = raw["Open"] if isinstance(raw.columns, pd.MultiIndex) else None
         fresh = _clean(closes)
         fresh_o = _clean(opens, fill=False) if opens is not None else None
+        hlv = {}
+        if isinstance(raw.columns, pd.MultiIndex):
+            for k, col in (("highs", "High"), ("lows", "Low"), ("volumes", "Volume")):
+                if col in raw.columns.get_level_values(0):
+                    hlv[k] = _clean(raw[col], fill=False)
     except Exception as e:  # noqa: BLE001
         if cached is None:
             raise RuntimeError(f"Yahoo Finance download failed ({e}) and no cache exists.") from e
         print(f"WARNING: Yahoo Finance download failed ({e}); using cached prices.", file=sys.stderr)
-        return add_canada_rate(_slice(cached, start, end)), (None if cached_o is None else _slice(cached_o, start, end))
+        closes_c = add_canada_rate(_slice(cached, start, end))
+        _set_costs(closes_c, {k: _read_cache(p) for k, p in HLV_CACHE.items()}, intraday)
+        return closes_c, (None if cached_o is None else _slice(cached_o, start, end))
 
     if intraday:
         fresh = fresh[fresh.index < toronto_today()]
@@ -84,7 +92,22 @@ def load_bars(start: str, end: str | None = None, intraday: bool = False):
         merged_o = fresh_o if cached_o is None else fresh_o.combine_first(cached_o)
         _write_cache(merged_o, OPEN_CACHE)
         merged_o = _slice(_clean(merged_o, fill=False), start, end)
-    return add_canada_rate(_slice(_clean(merged), start, end)), merged_o
+    for k, f in hlv.items():                             # highs, lows and volumes: for the cost model
+        if intraday:
+            f = f[f.index < toronto_today()]
+        c = _read_cache(HLV_CACHE[k])
+        f = f if c is None else f.combine_first(c)
+        _write_cache(f, HLV_CACHE[k])
+        hlv[k] = f
+    closes_out = add_canada_rate(_slice(_clean(merged), start, end))
+    _set_costs(closes_out, hlv, intraday)
+    return closes_out, merged_o
+
+
+def _set_costs(closes, hlv, intraday=False):
+    """Hand highs, lows and volumes to the cost model (costs.py)."""
+    import costs
+    costs.set_market_data(closes, hlv.get("highs"), hlv.get("lows"), hlv.get("volumes"))
 
 
 def demo_prices(start: str = "2021-01-01", end: str = "2026-11-27", seed: int = 7) -> pd.DataFrame:
@@ -115,7 +138,14 @@ def demo_prices(start: str = "2021-01-01", end: str = "2026-11-27", seed: int = 
         df[t] = 40 * np.exp(np.cumsum(r2.normal(np.repeat(regimes, 120)[:n], v / np.sqrt(252))))
     df["^TNX"] = 3.5 + np.cumsum(r2.normal(0, 0.04, n)).clip(-2.5, 2.5)
     df["^IRX"] = (3.0 + np.cumsum(r2.normal(0, 0.03, n))).clip(0.05, 6)
-    return add_canada_rate(_clean(df))
+    df = add_canada_rate(_clean(df))
+    # synthetic highs, lows and volumes for the cost model (separate stream again)
+    r3 = np.random.default_rng(seed + 2000)
+    traded = [c for c in df.columns if not c.startswith("^") and c != "CA_RATE"]
+    rng_hl = pd.DataFrame(np.abs(r3.normal(0, 0.008, (n, len(traded)))), index=df.index, columns=traded)
+    vols = pd.DataFrame(r3.uniform(3e5, 5e6, (1, len(traded))).repeat(n, 0), index=df.index, columns=traded)
+    _set_costs(df, {"highs": df[traded] * (1 + rng_hl), "lows": df[traded] * (1 - rng_hl), "volumes": vols})
+    return df
 
 
 def _clean(df: pd.DataFrame, fill: bool = True) -> pd.DataFrame:

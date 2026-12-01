@@ -102,7 +102,7 @@ filled at real opening prices and marked at the close. As of {pd.Timestamp(asof)
 <h2>Recent trades and why</h2><div class=wrap><table><tr><th>Date</th>{'<th>Strategy</th>' if multi else ''}<th>Trade</th><th>Rationale</th></tr>
 {trade_rows or '<tr><td colspan=4>No trades yet.</td></tr>'}</table></div>
 <footer>Paper fund for learning: trades fill at real opening prices (Yahoo Finance) with
-{config.COST_BPS:g} bp costs per stock trade, {config.ETF_COST_BPS:g} bp per ETF trade and a {config.BORROW_COST:.0%} yearly borrow fee on shorts; cash earns the T-bill rate. The rules decide every trade; AI only writes the explanation.
+{config.COST_BPS:g} bp costs per stock trade, {config.ETF_COST_BPS:g} bp per ETF trade and a {config.BORROW_COST:.0%} yearly borrow fee on shorts until {config.COST_MODEL_START}; from then, each order pays its own bid-ask spread, market impact and Interactive Brokers commissions, and each short its own borrow fee. Cash earns the Bank of Canada rate. The rules decide every trade; AI only writes the explanation.
 Not investment advice. Managed by Kishan Sureshkumar.</footer>"""
     page = theme.page(f"{config.FUND_NAME}: {'beta' if phase == 'beta' else 'live'} dashboard", body,
                       "index.html", "Fund website",
