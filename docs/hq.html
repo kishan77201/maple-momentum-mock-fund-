@@ -359,7 +359,7 @@ function renderPublic(hq, site) {
     const t = site.latest_trade;
     if (t) {
       const box = el('div', 'trade');
-      box.append(el('div', 'muted', `Latest trade, ${fmtDate(t.date)}. ${t.rule_label}.`));
+      box.append(el('div', 'muted', `Latest trade, ${fmtDate(t.date)}. ${t.strategy && !t.rule_label.toLowerCase().startsWith(t.strategy.toLowerCase()) ? t.strategy + ', ' + t.rule_label.toLowerCase() : t.rule_label}.`));
       box.append(el('div', 's' + (t.side === 'SHORT' || t.side === 'SELL' ? ' neg' : ''), `${({ BUY: 'Bought', SELL: 'Sold', SHORT: 'Sold short', COVER: 'Covered' })[t.side] || t.side} ${t.shares.toLocaleString('en-CA')} ${t.ticker} at $${t.price.toFixed(2)}`));
       box.append(el('p', '', t.rationale));
       $('#latest').replaceChildren(box);

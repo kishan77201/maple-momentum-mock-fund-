@@ -395,7 +395,8 @@ function renderTicket(t) {
   document.getElementById("t-what").textContent = `${t.shares.toLocaleString("en-CA")} ${t.ticker} at $${t.price.toFixed(2)}`;
   document.getElementById("t-facts").innerHTML = t.facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
   document.getElementById("t-why").textContent = t.rationale;
-  document.getElementById("t-stamp").textContent = `${t.strategy ? t.strategy + ". " : ""}${t.rule_label}. ${t.label}`;
+  const lead = t.strategy && !t.rule_label.toLowerCase().startsWith(t.strategy.toLowerCase()) ? t.strategy + ". " : "";
+  document.getElementById("t-stamp").textContent = `${lead}${t.rule_label}. ${t.label}`;
 }
 
 function renderFeed(s) {
