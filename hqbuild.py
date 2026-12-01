@@ -57,11 +57,14 @@ def multi_rules() -> list[tuple]:
         ("Capital split", ", ".join(f"{config.SLEEVE_NAMES[k].lower()} {_pct(w)}" for k, w in s.items())
          + "; reset to these shares each quarter", "Quarterly"),
         ("Global macro", "13 ETFs across stocks, bonds, gold, commodities and currencies, weighted by risk and tilted "
-                         "by growth, inflation, yield-curve and US-dollar signals", "Weekly"),
+                         f"by growth, inflation, yield-curve and US-dollar signals; aims for {_pct(config.MACRO_TARGET_VOL)} "
+                         "volatility", config.MACRO_REBALANCE.capitalize()),
         ("Quantitative trading", "Trend following on the same ETFs: long rising trends and short falling ones, "
-                                 "measured over 1, 3, 6 and 12 months", "Weekly"),
-        ("Risk for macro and quant", f"Each aims for {_pct(config.SLEEVE_TARGET_VOL)} volatility; positions up to "
-                                     f"{config.SLEEVE_MAX_GROSS:g}x its capital; no ETF above {_pct(config.ETF_MAX_WEIGHT)}", "Weekly"),
+                                 f"measured over 1, 3, 6 and 12 months; aims for {_pct(config.QUANT_TARGET_VOL)} volatility",
+         config.QUANT_REBALANCE.capitalize()),
+        ("Leverage for macro and quant", f"Positions up to {config.SLEEVE_MAX_GROSS:g}x each strategy's capital; "
+                                         f"no ETF above {_pct(config.ETF_MAX_WEIGHT)}; scaled back daily above "
+                                         f"{config.SLEEVE_MAX_GROSS * 1.1:.1f}x", "Daily"),
         ("Long/short equity", f"Top {config.N_HOLDINGS} TSX 60 stocks by risk-adjusted momentum long, {config.N_SHORTS} "
                               f"weakest short; net at or below {_pct(config.NET_MAX)} with an XIU hedge; "
                               f"{_pct(config.SECTOR_CAP)} sector caps", "Monthly"),

@@ -24,7 +24,7 @@ from report import exposures, load_series, net_of_fees, sleeve_stats
 
 DOCS = "docs"
 RULE_LABEL = {**{r: "Weekly global macro rebalance" for r in ("macro_open", "macro_resize", "macro_close")},
-              **{r: "Weekly trend rebalance" for r in ("trend_open", "trend_resize", "trend_close")},
+              **{r: "Monthly trend rebalance" for r in ("trend_open", "trend_resize", "trend_close")},
               **{r: "Merger arbitrage" for r in ("deal_entry", "deal_resize", "deal_exit", "arb_etf")},
               "deal_break_stop": "Merger arbitrage risk check", "gross_trim": "Daily risk check",
               **{r: "Monthly rebalance" for r in ("new_long", "exit_long", "new_short", "cover_short", "resize",

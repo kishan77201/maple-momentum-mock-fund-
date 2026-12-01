@@ -187,15 +187,15 @@ def cmd_backtest(args):
 
 
 VARIANTS = [  # (name, config overrides, curve key for the HQ chart)
-    ("Multi-strategy: 35/30/20/15, 10% vol, up to 2x", {}, "fund"),
+    ("Multi-strategy (current rules): 35/30/20/15, macro 6% vol, quant monthly", {}, "fund"),
     ("No leverage (each strategy at most 1x)", {"SLEEVE_MAX_GROSS": 1.0}, None),
     ("Equal split 25/25/25/25", {"SLEEVES": {"macro": .25, "quant": .25, "equity_ls": .25, "merger_arb": .25}}, None),
     ("Global macro only", {"SLEEVES": {"macro": 1.0}}, None),
     ("Quantitative trading only", {"SLEEVES": {"quant": 1.0}}, None),
     ("Merger arbitrage only (ETF stand-in)", {"SLEEVES": {"merger_arb": 1.0}}, None),
-    ("Proposal A: quant trades monthly", {"QUANT_REBALANCE": "monthly"}, None),
-    ("Proposal B: macro at 6% volatility", {"MACRO_TARGET_VOL": 0.06}, None),
-    ("Proposals A + B together", {"QUANT_REBALANCE": "monthly", "MACRO_TARGET_VOL": 0.06}, "prop"),
+    ("Before 2026-11-30: quant weekly, macro 10% vol", {"QUANT_REBALANCE": "weekly", "MACRO_TARGET_VOL": 0.10}, None),
+    ("Quant weekly only", {"QUANT_REBALANCE": "weekly"}, None),
+    ("Macro at 10% vol only", {"MACRO_TARGET_VOL": 0.10}, None),
     ("Double costs + 2% borrow", {"COST_BPS": 20, "ETF_COST_BPS": 10, "BORROW_COST": 0.02}, None),
     ("Previous design: TSX long/short only", {"STRATEGY": "long_short"}, "alt"),
 ]
