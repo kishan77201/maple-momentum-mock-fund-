@@ -218,7 +218,7 @@ footer{padding:28px 0 48px;color:var(--slate);font-size:.9rem;border-top:1px sol
     </section>
 
     <footer>
-      <p>Maple Momentum is a paper hedge fund built for learning. No real money is invested and nothing here is investment advice. Fund figures update after every weekday close; this page was built <span id="built"></span>.</p>
+      <p>Maple Momentum is a paper hedge fund built for learning. No real money is invested and nothing here is investment advice. Trades post shortly after the 9:30 am open and figures update after every weekday close; this page was built <span id="built"></span>.</p>
     </footer>
   </div>
 </div>
@@ -359,7 +359,7 @@ function setMode(m) {
   $('#mode-sim').setAttribute('aria-pressed', String(m === 'sim'));
   const d = CHART.data;
   $('#chartnote').textContent = m === 'real'
-    ? (d.phase === 'beta' ? 'Beta results: a December 2026 shakedown run on real prices. The official record starts fresh on January 4, 2027.' : 'Real paper-trading results since the official start, filled at real closing prices.')
+    ? (d.phase === 'beta' ? 'Beta results: a December 2026 shakedown run on real prices. The official record starts fresh on January 4, 2027.' : 'Real paper-trading results since the official start, filled at real opening prices and marked at each close.')
     : m === 'sim'
       ? 'Simulated backtest on real prices since January 2021: not real results. It mostly uses today\'s TSX 60 list, which flatters longs and penalizes shorts.' + (d.real ? '' : ' Real results replace this view once the beta has traded for a few days.')
       : 'The chart appears once the beta has traded for a few days.';

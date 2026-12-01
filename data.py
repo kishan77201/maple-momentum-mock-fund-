@@ -1,5 +1,7 @@
-"""Price data: real Yahoo Finance adjusted closes (dividends included), with a
-local cache as a fallback, or a synthetic demo dataset for offline testing."""
+"""Price data: real Yahoo Finance adjusted opens and closes (dividends included),
+with a local cache as a fallback, or a synthetic demo dataset for offline testing.
+
+Trades fill at the market open; positions are marked at the close."""
 from __future__ import annotations
 
 import os
@@ -12,6 +14,7 @@ import config
 from universe import all_tickers
 
 CACHE = os.path.join("data", "prices.csv.gz")
+OPEN_CACHE = os.path.join("data", "opens.csv.gz")
 
 
 def tickers_needed() -> list[str]:
@@ -19,13 +22,26 @@ def tickers_needed() -> list[str]:
 
 
 def load_prices(start: str, end: str | None = None) -> pd.DataFrame:
-    """Adjusted daily closes, one column per ticker.
+    """Adjusted daily closes, one column per ticker."""
+    return load_bars(start, end)[0]
+
+
+def toronto_today() -> pd.Timestamp:
+    return pd.Timestamp.now(tz="America/Toronto").tz_localize(None).normalize()
+
+
+def load_bars(start: str, end: str | None = None, intraday: bool = False):
+    """(closes, opens): adjusted daily closes and opens, one column per ticker.
 
     Downloads from Yahoo Finance. If the download fails or comes back empty, it
-    falls back to the cached copy in data/prices.csv.gz (committed by the daily
-    workflow), so one bad day at Yahoo never breaks the fund.
+    falls back to the cached copies in data/ (committed by the daily workflow),
+    so one bad day at Yahoo never breaks the fund.
+
+    intraday=True is for the morning run: today's "close" is only the latest
+    price while the market is open, so it is dropped (and never cached); today's
+    open is kept, because that is the price the morning trades fill at.
     """
-    cached = _read_cache()
+    cached, cached_o = _read_cache(CACHE), _read_cache(OPEN_CACHE)
     try:
         import yfinance as yf  # imported here so --demo works without it
 
@@ -34,16 +50,25 @@ def load_prices(start: str, end: str | None = None) -> pd.DataFrame:
         closes = raw["Close"] if isinstance(raw.columns, pd.MultiIndex) else raw
         if closes is None or closes.dropna(how="all").empty:
             raise RuntimeError("empty download")
+        opens = raw["Open"] if isinstance(raw.columns, pd.MultiIndex) else None
         fresh = _clean(closes)
+        fresh_o = _clean(opens, fill=False) if opens is not None else None
     except Exception as e:  # noqa: BLE001
         if cached is None:
             raise RuntimeError(f"Yahoo Finance download failed ({e}) and no cache exists.") from e
         print(f"WARNING: Yahoo Finance download failed ({e}); using cached prices.", file=sys.stderr)
-        return _slice(cached, start, end)
+        return _slice(cached, start, end), (None if cached_o is None else _slice(cached_o, start, end))
 
+    if intraday:
+        fresh = fresh[fresh.index < toronto_today()]
     merged = fresh if cached is None else fresh.combine_first(cached)
-    _write_cache(merged)
-    return _slice(_clean(merged), start, end)
+    _write_cache(merged, CACHE)
+    merged_o = None
+    if fresh_o is not None:
+        merged_o = fresh_o if cached_o is None else fresh_o.combine_first(cached_o)
+        _write_cache(merged_o, OPEN_CACHE)
+        merged_o = _slice(_clean(merged_o, fill=False), start, end)
+    return _slice(_clean(merged), start, end), merged_o
 
 
 def demo_prices(start: str = "2021-01-01", end: str = "2026-11-27", seed: int = 7) -> pd.DataFrame:
@@ -65,12 +90,12 @@ def demo_prices(start: str = "2021-01-01", end: str = "2026-11-27", seed: int = 
     return _clean(df)
 
 
-def _clean(df: pd.DataFrame) -> pd.DataFrame:
+def _clean(df: pd.DataFrame, fill: bool = True) -> pd.DataFrame:
     df = df.sort_index()
     df.index = pd.to_datetime(df.index).tz_localize(None).normalize()
     df = df[~df.index.duplicated(keep="last")]
     df = df[df[config.BENCHMARK].notna()]          # keep only TSX trading days
-    return df.ffill(limit=5)                         # bridge short data gaps
+    return df.ffill(limit=5) if fill else df         # bridge short gaps in closes (never in opens)
 
 
 def _slice(df, start, end):
@@ -78,12 +103,12 @@ def _slice(df, start, end):
     return df if end is None else df[df.index <= pd.Timestamp(end)]
 
 
-def _read_cache() -> pd.DataFrame | None:
-    if not os.path.exists(CACHE):
+def _read_cache(path: str = CACHE) -> pd.DataFrame | None:
+    if not os.path.exists(path):
         return None
-    return pd.read_csv(CACHE, index_col=0, parse_dates=True)
+    return pd.read_csv(path, index_col=0, parse_dates=True)
 
 
-def _write_cache(df: pd.DataFrame) -> None:
-    os.makedirs(os.path.dirname(CACHE), exist_ok=True)
-    df.round(4).to_csv(CACHE, compression="gzip")
+def _write_cache(df: pd.DataFrame, path: str = CACHE) -> None:
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    df.round(4).to_csv(path, compression="gzip")

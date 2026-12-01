@@ -5,7 +5,13 @@ Selling short adds the proceeds to cash; covering spends cash. NAV is always
 cash + sum(shares x price), so a short loses money when its price rises.
 
 Timing rule (no look-ahead): every DECISION uses closes up to the previous
-trading day; every FILL happens at today's close.
+trading day; every FILL happens at today's OPEN (9:30 am Toronto); positions are
+then marked at today's close. Without opening prices (synthetic demo data) fills
+fall back to today's close.
+
+A day can run in two steps: stage="open" trades at the open (the morning run,
+when today's close is not known yet) and stage="close" marks the day at the
+close (the evening run). stage="full" does both (backtests and catch-up days).
 """
 from __future__ import annotations
 
@@ -42,26 +48,46 @@ def book_of(t: str, shares: float) -> str:
     return "Hedge" if t == config.BENCHMARK else ("Long" if shares > 0 else "Short")
 
 
-def run_day(ledger: Ledger, prices: pd.DataFrame, date: pd.Timestamp, explain) -> dict:
-    idx = prices.index.get_loc(date)
-    if idx < config.MIN_HISTORY:
-        raise ValueError(f"Not enough history before {date.date()} (need {config.MIN_HISTORY} days).")
+def run_day(ledger: Ledger, prices: pd.DataFrame, date: pd.Timestamp, explain,
+            opens: pd.DataFrame | None = None, stage: str = "full") -> dict:
     d = date.strftime("%Y-%m-%d")
-    hist = prices.iloc[:idx]                 # closes up to YESTERDAY
+    hist = prices.loc[prices.index < date]   # closes up to YESTERDAY
+    if len(hist) < config.MIN_HISTORY:
+        raise ValueError(f"Not enough history before {d} (need {config.MIN_HISTORY} days).")
     yday = hist.ffill().iloc[-1]
-    today = prices.iloc[idx].fillna(yday)    # fill prices (a missing quote reuses the last close)
-    prev_date = prices.index[idx - 1]
     members = members_on(date)               # point-in-time index membership
+    res = {"date": d, "trades": 0, "rebalance": False, "nav": None, "stage": stage}
 
+    if ledger.get("opened") != d:
+        fill, at = _fill_prices(prices, opens, date, yday)
+        res.update(_open(ledger, hist, yday, fill, date, d, explain, at))
+    if stage != "open":
+        res["nav"] = _close(ledger, prices.loc[date].fillna(yday), yday, d, members)
+    else:
+        res["nav"] = _provisional_nav(ledger, d)
+    ledger.commit()
+    return res
+
+
+def _fill_prices(prices, opens, date, yday):
+    """Today's opening prices; a missing open uses yesterday's close. No opens at all: today's close."""
+    if has_open(opens, date):
+        return opens.loc[date].reindex(prices.columns).fillna(yday).astype(float), "market open"
+    if date in prices.index:
+        return prices.loc[date].fillna(yday).astype(float), "close"
+    raise ValueError(f"No opening prices for {date.date()} yet.")
+
+
+def _open(ledger, hist, yday, fill, date, d, explain, at="market open") -> dict:
+    """Overnight P&L and borrow, then the day's decisions (on yesterday's closes) filled at the open."""
     inception = ledger.get("inception") is None
     if inception:
         ledger.set("inception", d)
         ledger.cash = config.START_CAPITAL
 
-    # 1) overnight P&L, borrow fees on shorts, and best-close tracking (all on known prices)
     short_value = 0.0
     for t, p in ledger.positions().items():
-        ledger.add_pnl(d, t, p["shares"] * (today[t] - yday[t]), book_of(t, p["shares"]))
+        ledger.add_pnl(d, t, p["shares"] * (fill[t] - yday[t]), book_of(t, p["shares"]))
         ledger.update_peak(t, float(yday[t]))
         if p["shares"] < 0:
             short_value += -p["shares"] * yday[t]
@@ -71,36 +97,29 @@ def run_day(ledger: Ledger, prices: pd.DataFrame, date: pd.Timestamp, explain) -
         ledger.add_fee(d, "borrow", fee)
     pos = ledger.positions()
 
-    nav_now = ledger.cash + sum(p["shares"] * today[t] for t, p in pos.items())
-    rebalance = inception or date.month != prev_date.month
-
+    nav_now = ledger.cash + sum(p["shares"] * fill[t] for t, p in pos.items())
+    rebalance = inception or date.month != hist.index[-1].month
     if rebalance:
-        orders, scale = _plan_rebalance(pos, hist, today, nav_now, members)
+        orders, scale = _plan_rebalance(pos, hist, fill, nav_now, members_on(date))
         ledger.set("exposure_scale", scale)
     else:
         scale = float(ledger.get("exposure_scale", 1.0))
-        orders = _plan_risk(pos, hist, today, nav_now, ledger.cash, scale)
+        orders = _plan_risk(pos, hist, fill, nav_now, ledger.cash, scale)
 
-    trade_ids = _execute(ledger, orders, today, nav_now, d)
+    trade_ids = _execute(ledger, orders, fill, nav_now, d)
 
-    # 2) end-of-day NAV + holdings snapshot
+    # finish each trade's fact record with post-trade weights at the fill, then explain it
     pos = ledger.positions()
-    invested = sum(p["shares"] * today[t] for t, p in pos.items())
-    nav = ledger.cash + invested
-    ledger.add_nav(d, nav, ledger.cash, invested, float(today[config.BENCHMARK]))
+    nav = ledger.cash + sum(p["shares"] * fill[t] for t, p in pos.items())
     sector_w: dict[str, float] = {}
     for t, p in pos.items():
-        v = p["shares"] * today[t]
-        sector_w[sector(t)] = sector_w.get(sector(t), 0) + v / nav
-        ledger.add_holding(d, t, p["shares"], float(today[t]), v, v / nav, sector(t))
-    _record_benchmarks(ledger, d, today, yday, members, inception)
-
-    # 3) finish each trade's fact record with post-trade weights and exposures, then explain it
-    long_x = sum(p["shares"] * today[t] for t, p in pos.items() if p["shares"] > 0) / nav
-    short_x = -sum(p["shares"] * today[t] for t, p in pos.items() if p["shares"] < 0) / nav
+        sector_w[sector(t)] = sector_w.get(sector(t), 0) + p["shares"] * fill[t] / nav
+    long_x = sum(p["shares"] * fill[t] for t, p in pos.items() if p["shares"] > 0) / nav
+    short_x = -sum(p["shares"] * fill[t] for t, p in pos.items() if p["shares"] < 0) / nav
     for tid, o in trade_ids:
         sh_after = pos[o["ticker"]]["shares"] if o["ticker"] in pos else 0
-        o["facts"]["weight_after"] = round(sh_after * today[o["ticker"]] / nav, 4)
+        o["facts"]["filled_at"] = at
+        o["facts"]["weight_after"] = round(sh_after * fill[o["ticker"]] / nav, 4)
         o["facts"]["sector_net_weight_after"] = round(sector_w.get(o["facts"]["sector"], 0.0), 4)
         o["facts"]["fund_nav_after"] = round(nav, 2)
         if config.long_short():
@@ -109,8 +128,49 @@ def run_day(ledger: Ledger, prices: pd.DataFrame, date: pd.Timestamp, explain) -
         ledger.db.execute("UPDATE trades SET facts=? WHERE id=?", (json.dumps(o["facts"], default=float), tid))
         ledger.set_rationale(tid, explain(o["facts"]))
 
-    ledger.commit()
-    return {"date": d, "nav": nav, "trades": len(trade_ids), "rebalance": rebalance}
+    ledger.set("fill_prices", json.dumps({t: float(fill[t]) for t in [*pos, config.BENCHMARK]}))
+    ledger.set("opened", d)
+    return {"trades": len(trade_ids), "rebalance": rebalance}
+
+
+def _clear_day(ledger, d):
+    for table in ("nav", "holdings_daily", "bench_daily", "sector_bench_daily"):
+        ledger.db.execute(f"DELETE FROM {table} WHERE date=?", (d,))
+
+
+def _provisional_nav(ledger, d) -> float:
+    """Morning snapshot at the opening fills, replaced by the real close in the evening run."""
+    fill = json.loads(ledger.get("fill_prices", "{}"))
+    pos = ledger.positions()
+    invested = sum(p["shares"] * fill[t] for t, p in pos.items())
+    nav = ledger.cash + invested
+    _clear_day(ledger, d)
+    ledger.add_nav(d, nav, ledger.cash, invested, float(fill.get(config.BENCHMARK, float("nan"))))
+    for t, p in pos.items():
+        v = p["shares"] * fill[t]
+        ledger.add_holding(d, t, p["shares"], fill[t], v, v / nav, sector(t))
+    ledger.set("provisional", d)
+    return nav
+
+
+def _close(ledger, today, yday, d, members) -> float:
+    """Intraday P&L (open -> close), then the end-of-day NAV, holdings and benchmarks."""
+    fill = json.loads(ledger.get("fill_prices", "{}"))
+    pos = ledger.positions()
+    for t, p in pos.items():
+        move = p["shares"] * (today[t] - fill.get(t, today[t]))
+        if abs(move) > 1e-9:
+            ledger.add_pnl(d, t, move, book_of(t, p["shares"]))
+    _clear_day(ledger, d)
+    invested = sum(p["shares"] * today[t] for t, p in pos.items())
+    nav = ledger.cash + invested
+    ledger.add_nav(d, nav, ledger.cash, invested, float(today[config.BENCHMARK]))
+    for t, p in pos.items():
+        v = p["shares"] * today[t]
+        ledger.add_holding(d, t, p["shares"], float(today[t]), v, v / nav, sector(t))
+    _record_benchmarks(ledger, d, today, yday, members, ledger.get("inception") == d)
+    ledger.set("provisional", "")
+    return nav
 
 
 # ---------------------------------------------------------------- benchmarks
@@ -230,7 +290,7 @@ def _plan_rebalance(pos, hist, today, nav, members):
 
 
 def _plan_risk(pos, hist, today, nav_now, cash, scale=1.0):
-    """Daily checks, decided on YESTERDAY's closes, filled at today's close."""
+    """Daily checks, decided on YESTERDAY's closes, filled at today's open."""
     tw, sw = config.target_weight() * scale, config.short_weight() * scale
     y_nav = cash + sum(p["shares"] * hist[t].ffill().iloc[-1] for t, p in pos.items())
     orders = []
@@ -329,3 +389,8 @@ def _record(ledger, o, sh, px, value, cost, d):
                             "price": px, "value": value, "cost": cost, "rule": o["rule"],
                             "facts": o["facts"]})
     return tid, o
+
+
+def has_open(opens: pd.DataFrame | None, date: pd.Timestamp) -> bool:
+    """True once Yahoo has today's opening prices (i.e. the market has opened)."""
+    return opens is not None and date in opens.index and opens.loc[date].notna().mean() > 0.5

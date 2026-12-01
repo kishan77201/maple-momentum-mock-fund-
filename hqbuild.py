@@ -27,7 +27,8 @@ LIBRARY = [
 ]
 
 AUTOMATIONS = [
-    ("Daily fund run", "Weekdays, 5:30 pm Toronto", "Runs the tests, trades at the close, writes letters, rebuilds this site"),
+    ("Morning trading run", "Weekdays, about 9:50 am Toronto", "Trades at the market open, explains each trade, rebuilds this site"),
+    ("Evening close run", "Weekdays, 5:30 pm Toronto", "Runs the tests, marks the fund at the close, writes letters, rebuilds this site"),
     ("Rule comparison", "Whenever the rules change", "Backtests every version of the rules on real prices"),
     ("Weekly research note", "Saturdays, 7:32 am Toronto", "Fund review, market news, opportunities and threats, emerging themes, week ahead"),
 ]
@@ -36,7 +37,7 @@ MILESTONES = [  # (date, label)
     ("2026-11-29", "Website and code go live on GitHub"),
     ("2026-11-29", "Real-price test; long trailing stop dropped"),
     ("2026-11-30", "Switch to the long/short design"),
-    (config.BETA_START, "Beta starts after the close"),
+    (config.BETA_START, "Beta makes its first trades at the market open"),
     ("2026-12-05", "First weekly research note"),
     (config.LIVE_START, "Official track record starts; December beta letter published"),
     ("2027-02-01", "First official monthly letter (January)"),

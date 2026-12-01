@@ -83,7 +83,7 @@ def _ticket(ledger: Ledger) -> dict | None:
                  ("Trim trigger", f"{config.TRIM_TRIGGER:.0%}")]
     return {"date": r["date"], "side": r["side"], "ticker": r["ticker"], "shares": r["shares"],
             "price": r["price"], "rule_label": RULE_LABEL.get(rule, rule), "facts": facts,
-            "rationale": r["rationale"], "label": "Latest trade, filled at that day's closing price."}
+            "rationale": r["rationale"], "label": "Latest trade, filled at that day's opening price."}
 
 
 def _letters(nav: pd.DataFrame | None, src: str = config.LETTERS_DIR, sub: str = "letters",

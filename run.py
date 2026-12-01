@@ -1,6 +1,7 @@
 """Maple Momentum Paper Fund — command line.
 
-  python run.py daily                 # process every new trading day (run after the TSX close)
+  python run.py daily --stage open    # morning: trade at today's open (run after 9:30 am Toronto)
+  python run.py daily                 # evening: mark the day at the close (run after the TSX close)
   python run.py backtest --start 2021-01-04 [--end 2026-11-27]
   python run.py compare  --start 2021-01-04   # test rule variants side by side
   python run.py letter --month 2027-01
@@ -19,20 +20,25 @@ import pandas as pd
 import config
 import sitebuild
 import universe
-from data import demo_prices, load_prices
-from engine import run_day
+from data import demo_prices, load_bars, load_prices, toronto_today
+from engine import has_open, run_day
 from ledger import Ledger
 from rationale import make_explainer
 from report import write_letter
 
 
 def _prices(args, start: str, end: str | None = None) -> pd.DataFrame:
+    return _bars(args, start, end)[0]
+
+
+def _bars(args, start: str, end: str | None = None, intraday: bool = False):
+    """(closes, opens). Demo data has no opens, so demo fills fall back to the close."""
     if args.demo:
-        return demo_prices(end=end or pd.Timestamp.today().strftime("%Y-%m-%d"))
-    return load_prices(start, end)
+        return demo_prices(end=end or pd.Timestamp.today().strftime("%Y-%m-%d")), None
+    return load_bars(start, end, intraday=intraday)
 
 
-def run_backtest(prices, start, end, db, explain) -> Ledger:
+def run_backtest(prices, start, end, db, explain, opens=None) -> Ledger:
     if os.path.exists(db):
         os.remove(db)                      # backtests always start fresh
     ledger = Ledger(db)
@@ -40,7 +46,7 @@ def run_backtest(prices, start, end, db, explain) -> Ledger:
     if end:
         dates = dates[dates <= pd.Timestamp(end)]
     for dt in dates:
-        run_day(ledger, prices, dt, explain)
+        run_day(ledger, prices, dt, explain, opens)
     return ledger
 
 
@@ -73,19 +79,39 @@ def summarize(ledger: Ledger) -> dict:
     }
 
 
-def _run_phase(name, db, start, end, prices, explain, letters_dir):
-    """Process every new trading day in [start, end) for one ledger. Returns days processed."""
-    ledger = Ledger(db)
+def _last_closed(ledger: Ledger) -> str | None:
+    """Last day marked at a real close (a morning snapshot at the open does not count)."""
     last = ledger.last_nav_date()
+    if last and ledger.get("provisional") == last:
+        r = ledger.db.execute("SELECT MAX(date) AS d FROM nav WHERE date < ?", (last,)).fetchone()
+        return r["d"]
+    return last
+
+
+def _run_phase(name, db, start, end, prices, explain, letters_dir, opens=None, stage="close"):
+    """Process every new trading day in [start, end) for one ledger. Returns days processed.
+
+    stage="close" (evening): every day up to today is traded (if not already) and marked at the close.
+    stage="open" (morning): finish any missed days, then trade today at the open."""
+    ledger = Ledger(db)
+    last = _last_closed(ledger)
     dates = prices.index[prices.index >= pd.Timestamp(start)]
     if end:
         dates = dates[dates < pd.Timestamp(end)]
     if last is not None:
         dates = dates[dates > pd.Timestamp(last)]
-    for dt in dates:
-        res = run_day(ledger, prices, dt, explain)
-        print(f"[{name}] {res['date']}: NAV C${res['nav']:,.2f}, {res['trades']} trade(s)"
+    todo = [(dt, "full") for dt in dates]
+    today = toronto_today()
+    if (stage == "open" and has_open(opens, today) and today >= pd.Timestamp(start)
+            and (not end or today < pd.Timestamp(end)) and today not in dates):
+        todo.append((today, "open"))
+    for dt, st in todo:
+        res = run_day(ledger, prices, dt, explain, opens, st)
+        when = "at the open, NAV marked at the open" if st == "open" else "NAV at the close"
+        print(f"[{name}] {res['date']}: {res['trades']} trade(s) {when}: C${res['nav']:,.2f}"
               + (" [rebalance]" if res["rebalance"] else ""))
+        if st == "open":
+            continue
         if res["rebalance"] and ledger.get("inception") != res["date"]:
             prev_month = (dt - pd.offsets.MonthBegin(1)).strftime("%Y-%m")
             path = write_letter(ledger, prev_month, out_dir=letters_dir)
@@ -97,19 +123,20 @@ def _run_phase(name, db, start, end, prices, explain, letters_dir):
         if path:
             print(f"  wrote {path}")
     ledger.db.close()
-    return len(dates)
+    return len(todo)
 
 
 def cmd_daily(args):
     explain = make_explainer(args.llm)
     start = (pd.Timestamp.today() - pd.Timedelta(days=600)).strftime("%Y-%m-%d")
-    prices = _prices(args, start)
+    stage = getattr(args, "stage", "close")
+    prices, opens = _bars(args, start, intraday=(stage == "open"))
     live_start = args.start or config.LIVE_START
     n = 0
     if config.BETA_START and not args.start:
         n += _run_phase("beta", config.BETA_DB, config.BETA_START, live_start, prices, explain,
-                        os.path.join(config.LETTERS_DIR, "beta"))
-    n += _run_phase("live", args.db, live_start, None, prices, explain, config.LETTERS_DIR)
+                        os.path.join(config.LETTERS_DIR, "beta"), opens, stage)
+    n += _run_phase("live", args.db, live_start, None, prices, explain, config.LETTERS_DIR, opens, stage)
     if n == 0:
         print("Nothing new to process (before the start date, market closed, or already up to date).")
     sitebuild.build(args.db)
@@ -118,8 +145,8 @@ def cmd_daily(args):
 
 def cmd_backtest(args):
     load_from = (pd.Timestamp(args.start) - pd.Timedelta(days=500)).strftime("%Y-%m-%d")
-    prices = _prices(args, load_from, args.end)
-    ledger = run_backtest(prices, args.start, args.end, args.db, make_explainer(args.llm))
+    prices, opens = _bars(args, load_from, args.end)
+    ledger = run_backtest(prices, args.start, args.end, args.db, make_explainer(args.llm), opens)
     out = os.path.join(config.LETTERS_DIR, "backtest")
     nav = pd.read_sql("SELECT date FROM nav ORDER BY date", ledger.db)
     for m in sorted({d[:7] for d in nav["date"]}):
@@ -144,7 +171,7 @@ VARIANTS = [
 
 def cmd_compare(args):
     load_from = (pd.Timestamp(args.start) - pd.Timedelta(days=500)).strftime("%Y-%m-%d")
-    prices = _prices(args, load_from, args.end)
+    prices, opens = _bars(args, load_from, args.end)
     explain = make_explainer(False)            # templates only: fast and free
     rows, curves = {}, {}
     for name, overrides in VARIANTS:
@@ -152,7 +179,7 @@ def cmd_compare(args):
         for k, v in overrides.items():
             setattr(config, k, v)
         try:
-            ledger = run_backtest(prices, args.start, args.end, "compare_tmp.db", explain)
+            ledger = run_backtest(prices, args.start, args.end, "compare_tmp.db", explain, opens)
             rows[name] = summarize(ledger)
             if args.nav_out and (name == VARIANTS[0][0] or overrides.get("STRATEGY") == "long_only"):
                 curves[name] = pd.read_sql("SELECT date, nav, benchmark FROM nav ORDER BY date", ledger.db)
@@ -239,6 +266,8 @@ def main():
         p.add_argument("--llm", action="store_true", help="AI-written rationales (needs ANTHROPIC_API_KEY)")
         if name == "daily":
             p.add_argument("--start", help="override the live start date (e.g. for a demo run)")
+            p.add_argument("--stage", choices=["open", "close"], default="close",
+                           help="open = morning run that trades at today's open; close = evening run (default)")
         if name in ("backtest", "compare"):
             p.add_argument("--start", required=True)
             p.add_argument("--end")

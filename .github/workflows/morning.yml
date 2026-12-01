@@ -1,0 +1,39 @@
+# Trades the fund at the TSX open: decisions use yesterday's closes, fills use
+# this morning's real opening prices. The evening run (daily.yml) then marks the
+# day at the close, and makes the same trades itself if this run was missed.
+name: morning-trading-run
+
+on:
+  schedule:
+    - cron: "50 14 * * 1-5"   # 9:50 am Toronto in winter (EST)
+    - cron: "50 13 * * 1-5"   # 9:50 am Toronto in summer (EDT); before the open in winter, so it does nothing
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: repo-writes
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Trade at the open
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python run.py daily --stage open --llm
+      - name: Commit results
+        run: |
+          git config user.name "fund-bot"
+          git config user.email "fund-bot@users.noreply.github.com"
+          for p in fund.db beta.db letters docs data; do [ -e "$p" ] && git add "$p"; done
+          git diff --cached --quiet || git commit -m "Morning trades $(date -u +%F)"
+          git pull --rebase
+          git push

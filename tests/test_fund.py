@@ -188,3 +188,36 @@ def test_short_selection_buffer_and_trend():
     s.loc["T20", "uptrend"] = True
     sel, reasons = select_shorts(s, held={"T20"})
     assert "T20" not in sel and "200-day" in reasons["T20"]
+
+
+def _opens():
+    rng = np.random.default_rng(3)
+    prev = PRICES.shift(1).bfill()
+    return prev * (1 + rng.normal(0, 0.004, PRICES.shape))          # opens gap a little from the prior close
+
+
+def test_fills_at_open_and_morning_plus_evening_equals_full_day(tmp_path):
+    opens = _opens()
+    days = PRICES.index[(PRICES.index >= "2023-01-02") & (PRICES.index <= "2023-03-31")]
+    full = Ledger(str(tmp_path / "full.db"))
+    split = Ledger(str(tmp_path / "split.db"))
+    for d in days:
+        run_day(full, PRICES, d, explain, opens)
+        morning = run_day(split, PRICES.loc[PRICES.index < d], d, explain, opens, stage="open")
+        run_day(split, PRICES, d, explain, opens, stage="close")
+        assert morning["nav"] is not None
+    a, b = q(full, "SELECT * FROM nav ORDER BY date"), q(split, "SELECT * FROM nav ORDER BY date")
+    assert len(a) == len(b) == len(days)
+    assert np.allclose(a["nav"], b["nav"])
+    tr = q(split, "SELECT date, ticker, price FROM trades")
+    assert len(tr) > 0
+    for _, t in tr.iterrows():                                       # every fill is today's opening price
+        assert t["price"] == pytest.approx(opens.loc[t["date"], t["ticker"]])
+    # P&L by position + trading costs + borrow fees explains every dollar of NAV change
+    pnl = q(split, "SELECT SUM(pnl) AS s FROM pnl_daily")["s"].iloc[0]
+    costs = q(split, "SELECT SUM(cost) AS s FROM trades")["s"].iloc[0]
+    fees = q(split, "SELECT COALESCE(SUM(amount),0) AS s FROM fees_daily")["s"].iloc[0]
+    assert b["nav"].iloc[-1] - config.START_CAPITAL == pytest.approx(pnl - costs - fees, abs=0.05)
+    assert q(split, "SELECT COUNT(*) AS n FROM holdings_daily WHERE date=?".replace("?", f"'{days[-1].date()}'"))["n"].iloc[0] > 0
+    facts = json.loads(q(split, "SELECT facts FROM trades LIMIT 1")["facts"].iloc[0])
+    assert facts["filled_at"] == "market open"

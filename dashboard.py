@@ -106,17 +106,17 @@ th{{color:var(--mute);font-weight:500;font-size:13px}} .n{{text-align:right;whit
 <a class=back href="index.html">Back to Maple Momentum</a>
 <h1>{'Beta dashboard' if phase == 'beta' else 'Live dashboard'}</h1>
 <p class=sub>A rules-based long/short paper hedge fund on the S&amp;P/TSX 60 with C$500,000 of simulated capital,
-filled at real closing prices. Updated {asof}; inception {nav.index[0].date()}.</p>
+filled at real opening prices and marked at the close. Updated {asof}; inception {nav.index[0].date()}.</p>
 <div class=cards>{card_html}</div>
 <h2>Growth of 100 <span class=legend><span style="background:var(--fund)"></span>Fund
 <span style="background:var(--bench)"></span>XIU</span></h2>
 {_svg_chart(nav)}
 <h2>Exposure by sector</h2><div class=wrap><table><tr><th>Sector</th><th class=n>Long</th><th class=n>Short</th><th class=n>Net</th></tr>{sector_rows}</table></div>
 <h2>Positions</h2><div class=wrap><table><tr><th>Ticker</th><th>Side</th><th>Sector</th><th class=n>Shares</th>
-<th class=n>Close</th><th class=n>Weight</th></tr>{hold_rows}</table></div>
+<th class=n>Price</th><th class=n>Weight</th></tr>{hold_rows}</table></div>
 <h2>Recent trades and why</h2><div class=wrap><table><tr><th>Date</th><th>Trade</th><th>Rationale</th></tr>
 {trade_rows or '<tr><td colspan=3>No trades yet.</td></tr>'}</table></div>
-<footer>Paper fund for learning: trades are simulated at real daily closing prices (Yahoo Finance) with
+<footer>Paper fund for learning: trades fill at real opening prices (Yahoo Finance) with
 {config.COST_BPS:g} bps costs per trade and a {config.BORROW_COST:.0%} yearly borrow fee on shorts. The rules decide every trade; AI only writes the explanation.
 Not investment advice. Managed by Kishan Sureshkumar.</footer>
 </main></body></html>"""

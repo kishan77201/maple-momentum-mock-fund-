@@ -1,6 +1,6 @@
 # Maple Momentum Paper Fund
 
-A rules-based C$500,000 paper fund on the S&P/TSX 60. It trades at **real daily closing prices from Yahoo Finance**.
+A rules-based C$500,000 paper fund on the S&P/TSX 60. It trades at **real opening prices from Yahoo Finance** and is marked at each day's close.
 
 **The rules decide every trade; AI only explains it.** Every trade is stored with a fact record and a plain-English rationale. A monthly fund letter and a public dashboard track the fund against XIU.
 
@@ -30,8 +30,9 @@ python -m pytest -q
 
 ## Real prices: how it works
 
-- `data.py` downloads **adjusted daily closes** (dividends included) for the TSX 60 and XIU from Yahoo Finance through the `yfinance` library. It is free and needs no account.
-- The daily run (GitHub Actions, 5:30 pm Toronto) fetches that day's real closes, marks the portfolio to market, applies the rules and fills any trades at the real closing price plus costs.
+- `data.py` downloads **adjusted daily opens and closes** (dividends included) for the TSX 60 and XIU from Yahoo Finance through the `yfinance` library. It is free and needs no account.
+- The morning run (GitHub Actions, about 9:50 am Toronto) decides on the previous day's closes and fills any trades at that morning's real opening price plus costs.
+- The evening run (5:30 pm Toronto) fetches the day's real closes and marks the portfolio to market. If the morning run was missed, the evening run makes the same trades at the same opening prices.
 - `--demo` is the only thing that uses fake prices. Never use it for the live fund.
 - `yfinance` is unofficial and can break or have gaps. If a day's data is missing, the run skips it and catches up next time.
 
