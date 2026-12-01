@@ -4,11 +4,22 @@ Period from 2021-01-04. Index membership is point-in-time only where universe_hi
 
 | Variant | Ann. return | XIU ann. return | Excess / yr | Volatility | Sharpe | Max drawdown | Beta to XIU | Avg gross | Avg net | Turnover / yr | Trades / yr | Stop-outs | Costs + borrow |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Live rules: L/S 100/70, hedge to 50% net, vol 10% | 7.6% | 15.7% | -8.1% | 10.8% | 0.76 | -20.4% | 0.23 | 132.4% | 30.9% | 356.5% | 190 | 101 | C$44,969 |
-| No index hedge | 7.5% | 15.7% | -8.1% | 10.8% | 0.75 | -20.5% | 0.22 | 131.5% | 30.9% | 353.9% | 188 | 101 | C$44,564 |
-| No vol target | 8.6% | 15.7% | -7.1% | 14.0% | 0.68 | -23.7% | 0.30 | 160.6% | 38.6% | 418.2% | 167 | 101 | C$55,484 |
-| No short squeeze stop | 7.3% | 15.7% | -8.4% | 11.1% | 0.72 | -23.5% | 0.19 | 135.0% | 27.5% | 322.0% | 172 | 0 | C$42,953 |
-| Light shorts (130/30 style) | 10.2% | 15.7% | -5.5% | 10.5% | 1.00 | -13.6% | 0.41 | 127.6% | 50.7% | 293.1% | 181 | 101 | C$38,649 |
-| Near market-neutral (net max 10%) | 5.3% | 15.7% | -10.4% | 10.5% | 0.57 | -21.1% | 0.07 | 150.8% | 13.0% | 403.1% | 200 | 101 | C$51,029 |
-| 30 bps costs + 2% borrow | 5.6% | 15.7% | -10.1% | 10.8% | 0.59 | -24.0% | 0.22 | 132.6% | 31.0% | 358.1% | 190 | 101 | C$110,088 |
-| Long-only (previous design) | 18.1% | 15.7% | 2.5% | 14.2% | 1.25 | -11.4% | 0.86 | 97.2% | 97.2% | 179.8% | 69 | 0 | C$17,610 |
+| Multi-strategy: 35/30/20/15, 10% vol, up to 2x | 3.8% | 15.7% | -11.9% | 6.3% | 0.65 | -7.2% | 0.28 | 147.6% | 81.4% | 601.4% | 650 | 101 | C$33,095 |
+| No leverage (each strategy at most 1x) | 4.4% | 15.7% | -11.3% | 4.4% | 1.03 | -4.9% | 0.20 | 103.7% | 58.1% | 351.8% | 644 | 101 | C$21,469 |
+| Equal split 25/25/25/25 | 4.2% | 15.7% | -11.5% | 5.8% | 0.77 | -6.9% | 0.25 | 140.0% | 77.2% | 520.9% | 653 | 101 | C$30,828 |
+| Global macro only | 1.5% | 15.7% | -14.2% | 10.2% | 0.21 | -22.8% | 0.50 | 154.3% | 135.1% | 403.6% | 152 | 0 | C$14,777 |
+| Quantitative trading only | 2.5% | 15.7% | -13.2% | 9.7% | 0.32 | -19.5% | 0.14 | 177.1% | 46.6% | 1270.6% | 299 | 0 | C$64,760 |
+| Merger arbitrage only (ETF stand-in) | 2.0% | 15.7% | -13.7% | 4.8% | 0.43 | -10.5% | 0.15 | 97.7% | 97.7% | 35.5% | 3 | 0 | C$2,096 |
+| Double costs + 2% borrow | 2.7% | 15.7% | -12.9% | 6.3% | 0.49 | -8.7% | 0.28 | 147.7% | 81.4% | 601.4% | 651 | 101 | C$64,190 |
+| Previous design: TSX long/short only | 10.2% | 15.7% | -5.5% | 10.8% | 0.98 | -16.3% | 0.22 | 132.0% | 30.9% | 353.7% | 188 | 101 | C$47,420 |
+
+## Strategy by strategy (the first version above)
+
+Each strategy's own return on its own capital, after its costs, borrow and cash interest.
+
+| Strategy | Capital share | Return / yr | Volatility | Sharpe | Worst drop | Correlation with XIU |
+| --- | --- | --- | --- | --- | --- | --- |
+| Global macro | 35% | 1.6% | 10.2% | 0.21 | -22.5% | 0.63 |
+| Quantitative trading | 30% | 2.9% | 9.7% | 0.35 | -18.9% | 0.19 |
+| Long/short equity | 20% | 10.1% | 10.7% | 0.95 | -16.8% | 0.26 |
+| Merger arbitrage | 15% | 2.0% | 4.8% | 0.42 | -10.5% | 0.41 |
