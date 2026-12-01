@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Maple Momentum: a rules-based long/short paper hedge fund on the TSX 60</title>
-<meta name="description" content="A C$500,000 long/short paper hedge fund on the S&P/TSX 60, managed by Kishan Sureshkumar in Toronto. Rules choose every position, and every trade is published with its reason.">
+<title>Maple Momentum: a rules-based multi-strategy paper hedge fund</title>
+<meta name="description" content="A C$500,000 multi-strategy paper hedge fund managed by Kishan Sureshkumar in Toronto: global macro, quantitative trading, long/short equity and merger arbitrage. Rules choose every position, and every trade is published with its reason.">
 <meta name="theme-color" content="#0E2620">
 <link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -89,11 +89,22 @@ h2{font:400 clamp(1.9rem,3vw,2.5rem)/1.12 var(--serif);margin:0;color:var(--ink)
 .chart svg{display:block;width:100%;height:auto}
 .legend{display:flex;flex-wrap:wrap;gap:22px;font:500 .86rem var(--sans);color:var(--muted);margin:14px 0 0}
 .legend i{display:inline-block;width:20px;height:2px;margin-right:8px;vertical-align:middle}
+table.sleeves{width:100%;border-collapse:collapse;border-top:1px solid var(--ink);font-size:.92rem;font-variant-numeric:tabular-nums}
+table.sleeves th,table.sleeves td{text-align:left;padding:11px 12px 11px 0;border-bottom:1px solid var(--rule)}
+table.sleeves th{color:var(--muted);font-weight:500;font-size:.8rem} table.sleeves .n{text-align:right}
 .source{font-size:.84rem;color:var(--muted);margin:14px 0 0}
 .notice{border-left:2px solid var(--sap);padding:4px 0 4px 22px;max-width:42em}
 .notice p{margin:0}
 
 /* approach: a real sequence, so numbered */
+.alloc{display:flex;height:10px;gap:2px;margin-bottom:6px}
+.strats{list-style:none;margin:0;padding:0;border-top:1px solid var(--ink);margin-top:22px}
+.strats li{display:grid;grid-template-columns:10px 4.2rem 1fr;gap:18px;padding:22px 0;border-bottom:1px solid var(--rule);align-items:start}
+.strats i{width:10px;height:10px;margin-top:12px}
+.strats .sh{font:400 1.9rem/1.1 var(--serif);font-variant-numeric:tabular-nums}
+.strats h3{font:400 1.4rem/1.25 var(--serif);margin:0 0 6px}
+.strats p{margin:0;font-size:.97rem;color:#2B3733;max-width:46em}
+.sleeves{margin-top:30px}
 .rules{counter-reset:r;list-style:none;margin:0;padding:0;border-top:1px solid var(--ink)}
 .rules li{counter-increment:r;display:grid;grid-template-columns:64px 15em 1fr;gap:20px;padding:22px 0;border-bottom:1px solid var(--rule)}
 .rules li::before{content:counter(r,decimal-leading-zero);font:400 1.3rem/1.3 var(--serif);color:var(--sap)}
@@ -175,10 +186,10 @@ dialog .btn{background:var(--spruce);color:#fff;border-color:var(--spruce);curso
     <header class="top">
       <a class="brand" href="#" aria-label="Maple Momentum, home">
         <span class="seal" aria-hidden="true">M</span>
-        <span class="word">Maple Momentum<small>Long/short equity, Toronto</small></span>
+        <span class="word">Maple Momentum<small>Multi-strategy, Toronto</small></span>
       </a>
       <nav aria-label="Sections">
-        <a href="#approach">Approach</a><a href="#performance">Performance</a><a href="#research">Research</a><a href="#latest">Latest</a><a href="#manager">Manager</a>
+        <a href="#strategies">Strategies</a><a href="#performance">Performance</a><a href="#research">Research</a><a href="#latest">Latest</a><a href="#manager">Manager</a>
         <a class="login" href="hq.html">Investor HQ</a>
       </nav>
     </header>
@@ -186,11 +197,11 @@ dialog .btn{background:var(--spruce);color:#fff;border-color:var(--spruce);curso
     <div class="hero">
       <div>
         <h1>Every position, every reason, on the record.</h1>
-        <p class="frag">Systematic rules. Canadian equities. Nothing hidden.</p>
-        <p class="lede">Maple Momentum is a C$500,000 long/short paper hedge fund on the S&amp;P/TSX 60. It owns the market's strongest trends, shorts its weakest, hedges with the index, and publishes the reason for every trade at the moment it is made.</p>
+        <p class="frag">Four strategies. One set of rules. Nothing hidden.</p>
+        <p class="lede">Maple Momentum is a C$500,000 multi-strategy paper hedge fund based in Toronto. Global macro, quantitative trading, long/short equity and merger arbitrage share its capital, each run by written rules, and the reason for every trade is published the moment it is made.</p>
         <div class="actions">
           <a class="btn solid" href="dashboard.html" id="dash-btn">View the live dashboard</a>
-          <a class="btn line" href="#approach">Read the approach</a>
+          <a class="btn line" href="#strategies">See the strategies</a>
         </div>
       </div>
       <article class="confirm" aria-label="Most recent trade">
@@ -203,15 +214,15 @@ dialog .btn{background:var(--spruce);color:#fff;border-color:var(--spruce);curso
           <dt>Above 200-day average</dt><dd>Yes</dd>
         </dl>
         <p class="why" id="t-why">Bought because it ranked fourth of the 38 TSX 60 stocks trading above their 200-day average on risk-adjusted momentum, filling an open slot.</p>
-        <div class="stamp" id="t-stamp">Illustrative example. Real trades appear here from the market open on December 1, 2026.</div>
+        <div class="stamp" id="t-stamp">Illustrative example. Real trades appear here from the market open on December 7, 2026.</div>
       </article>
     </div>
 
     <div class="facts" aria-label="The fund at a glance">
       <div><div class="k">Established</div><div class="v">2026</div></div>
       <div><div class="k">Capital</div><div class="v">C$500,000</div></div>
-      <div><div class="k">Universe</div><div class="v">S&amp;P/TSX 60</div></div>
-      <div><div class="k">Book</div><div class="v">100 long, 70 short</div></div>
+      <div><div class="k">Strategies</div><div class="v">Four</div></div>
+      <div><div class="k">Risk target</div><div class="v">10% a year</div></div>
       <div><div class="k">Trades published</div><div class="v">All of them</div></div>
     </div>
   </div>
@@ -224,41 +235,44 @@ dialog .btn{background:var(--spruce);color:#fff;border-color:var(--spruce);curso
       <div class="principles">
         <div><h3>Rules before opinions</h3><p>Written rules choose every long and every short. No trade is made on a hunch, and no rule changes in the middle of a month.</p></div>
         <div><h3>Every trade on the record</h3><p>Each trade is published with the numbers that triggered it and a plain-English reason, including the ones that lose money.</p></div>
-        <div><h3>Risk is sized, not guessed</h3><p>Exposure is capped, shorts carry a squeeze stop, and the whole book shrinks when markets turn volatile. It is never levered up.</p></div>
+        <div><h3>Risk is sized, not guessed</h3><p>Each strategy is sized for about 10% volatility a year, positions are capped at twice its capital, shorts carry stops, and books shrink when markets turn volatile.</p></div>
         <div><h3>Judged on process</h3><p>A short record proves little. The fund is measured on whether it follows its process and reports honestly, month after month.</p></div>
       </div>
     </div>
   </section>
 
-  <section id="approach" aria-labelledby="rules-h">
+  <section id="strategies" aria-labelledby="st-h">
     <div class="sec">
-      <div><h2 id="rules-h">Approach</h2><p class="side-note">Run in full on the first trading day of each month. Between rebalances the fund only checks its risk limits. Trades fill at the market open.</p></div>
-      <ol class="rules">
-        <li><h3>Start with the TSX 60</h3><p>Only current index members: large Canadian companies that are easy to buy and to borrow for shorting.</p></li>
-        <li><h3>Score risk-adjusted momentum</h3><p>Each stock's return from 12 months ago to 1 month ago, divided by its volatility. Steady trends rank above erratic ones.</p></li>
-        <li><h3>Own the leaders</h3><p>Buy the top 15 stocks trading above their 200-day average. Keep each until it slips below 22nd.</p></li>
-        <li><h3>Short the laggards</h3><p>Short the 14 weakest stocks trading below their 200-day average. Cover when one improves past 21st, or if it rises 20% from its low, which guards against a squeeze.</p></li>
-        <li><h3>Control net exposure</h3><p>About 100% long and 70% short. If the book is more than 50% net long, the fund shorts XIU to bring it back. No sector can take more than 30% on either side.</p></li>
-        <li><h3>Size by risk</h3><p>When the whole book has recently been more volatile than 10% a year, every position is scaled down.</p></li>
-        <li><h3>Explain the trade</h3><p>Every trade is saved with the numbers behind it. AI turns those facts into a plain-English reason, and never chooses the trade.</p></li>
-      </ol>
+      <div><h2 id="st-h">Strategies</h2><p class="side-note">Each strategy runs on its own capital under its own rules. Capital is reset to these shares at the start of every quarter, and trades fill at the market open.</p></div>
+      <div>
+        <div class="alloc" role="img" aria-label="Capital split: global macro 35%, quantitative trading 30%, long/short equity 20%, merger arbitrage 15%">
+          <span style="flex:35;background:#1E4A3D"></span><span style="flex:30;background:#3E6B5B"></span><span style="flex:20;background:#B08D3C"></span><span style="flex:15;background:#9AA6A1"></span>
+        </div>
+        <ul class="strats">
+          <li><i style="background:#1E4A3D"></i><div class="sh">35%</div><div><h3>Global macro</h3><p>Thirteen ETFs across stock indexes, government bonds, gold, commodities and currencies, weighted by risk and tilted by four economic signals read from market prices: growth, inflation, the yield curve and the US dollar. Rebalanced weekly.</p></div></li>
+          <li><i style="background:#3E6B5B"></i><div class="sh">30%</div><div><h3>Quantitative trading</h3><p>Trend following on the same markets, as managed-futures funds do: long what has been rising and short what has been falling, measured over 1, 3, 6 and 12 months and sized by each market's volatility. Rebalanced weekly.</p></div></li>
+          <li><i style="background:#B08D3C"></i><div class="sh">20%</div><div><h3>Long/short equity</h3><p>The 15 TSX 60 stocks with the strongest risk-adjusted momentum held long and the 14 weakest shorted, with net exposure held at or below 50% by an index hedge, 30% sector caps and a squeeze stop on every short. Rebalanced monthly.</p></div></li>
+          <li><i style="background:#9AA6A1"></i><div class="sh">15%</div><div><h3>Merger arbitrage</h3><p>Buys companies that have agreed to be acquired and earns the gap to the offer price, at most 20% of the book per deal, exiting when a deal closes, breaks or looks likely to. Capital not in deals sits in a merger-arbitrage ETF.</p></div></li>
+        </ul>
+        <p class="source">Macro and quant each aim for about 10% volatility a year with positions of up to twice their capital; long/short equity and merger arbitrage never borrow. Cash earns the 13-week T-bill rate. US-listed ETFs are treated as hedged into Canadian dollars.</p>
+      </div>
     </div>
   </section>
 
   <section id="performance" aria-labelledby="perf-h">
     <div class="sec">
-      <div><h2 id="perf-h">Performance and exposure</h2><p class="side-note">The aim is a strong return for the risk taken, with less exposure to the market. XIU, the iShares S&amp;P/TSX 60 ETF, shows what the market did.</p></div>
+      <div><h2 id="perf-h">Performance and exposure</h2><p class="side-note">The aim is a steady return that does not depend on the stock market. XIU shows what Canadian stocks did, and a 60/40 portfolio of XIU and Canadian bonds what a balanced investor earned.</p></div>
       <div id="perf"></div>
     </div>
   </section>
 
   <section id="evidence" aria-labelledby="ev-h">
     <div class="sec">
-      <div><h2 id="ev-h">The evidence</h2><p class="side-note">Momentum works in Canada, but long-only versions capture only a thin slice of it, and the short side carries most of the danger.</p></div>
+      <div><h2 id="ev-h">The evidence</h2><p class="side-note">Each strategy rests on a long published record, and each has a known way of failing that the rules are written around.</p></div>
       <div class="evidence">
-        <div><div class="big">+0.8</div><p>Points a year by which MSCI's long-only Canada momentum index beat its parent over the ten live years to October 2026 (<a href="https://www.msci.com/documents/10199/d3562e21-db3c-4900-84f4-fdb63c90be54">MSCI factsheet</a>). Studies of Canadian stocks found much of the profit on the short side, which is why this fund shorts.</p></div>
-        <div><div class="big">163%</div><p>How far the weakest US stocks rallied from March to May 2009, while winners rose 8% (<a href="https://www.nber.org/papers/w20439">Daniel and Moskowitz</a>). Squeezes like that are why every short has a stop and the whole book is sized by risk.</p></div>
-        <div><div class="big">16 yrs</div><p>Roughly how long a record must run to prove skill at an information ratio of 0.5. One good or bad year says little on its own.</p></div>
+        <div><div class="big">1880</div><p>Trend following earned positive average returns in every decade since 1880 across 67 markets, with little correlation to stocks or bonds (<a href="https://www.aqr.com/Insights/Research/Journal-Article/A-Century-of-Evidence-on-Trend-Following-Investing">Hurst, Ooi and Pedersen, AQR</a>). It can lag for years in choppy markets, which is why it shares the fund with three other strategies.</p></div>
+        <div><div class="big">4%</div><p>Excess return a year from merger arbitrage across 4,750 deals from 1963 to 1998, after costs (<a href="https://doi.org/10.1111/0022-1082.00401">Mitchell and Pulvino</a>). It behaves like selling insurance against a market crash, so each deal is capped at 20% of the book.</p></div>
+        <div><div class="big">163%</div><p>How far the weakest US stocks rallied from March to May 2009, while winners rose 8% (<a href="https://www.nber.org/papers/w20439">Daniel and Moskowitz</a>). Squeezes like that are why every short has a stop and every book is sized by risk.</p></div>
       </div>
     </div>
   </section>
@@ -285,7 +299,7 @@ dialog .btn{background:var(--spruce);color:#fff;border-color:var(--spruce);curso
     <div class="sec">
       <div><h2 id="about-h">The manager</h2></div>
       <div class="manager">
-        <p>Kishan Sureshkumar is a BBA student in Co-op Management and International Business at the University of Toronto Scarborough, graduating in 2029. He built Maple Momentum to learn how a systematic hedge fund is run end to end: writing a mandate, testing rules against research, running a short book, managing exposure and risk, and reporting honestly when results disappoint.</p>
+        <p>Kishan Sureshkumar is a BBA student in Co-op Management and International Business at the University of Toronto Scarborough, graduating in 2029. He built Maple Momentum to learn how a multi-strategy hedge fund is run end to end: writing a mandate, testing rules against research, splitting capital between strategies, running macro, trend, equity and deal books, managing leverage and risk, and reporting honestly when results disappoint.</p>
         <p>The code, the full mandate and every trade are public, and he is glad to walk through any of it.</p>
         <p class="sig">Kishan Sureshkumar</p>
         <p style="margin:0;color:var(--muted);font-size:.92rem">Founder and portfolio manager. <a href="https://www.linkedin.com/in/kishan-sureshkumar-b0a132374">LinkedIn</a></p>
@@ -300,7 +314,7 @@ dialog .btn{background:var(--spruce);color:#fff;border-color:var(--spruce);curso
       <div>
         <a class="brand" href="#" aria-label="Maple Momentum, home"><span class="seal" aria-hidden="true">M</span><span class="word">Maple Momentum<small>Toronto, Ontario</small></span></a>
       </div>
-      <div><h4>The fund</h4><ul><li><a href="dashboard.html">Live dashboard</a></li><li><a href="#approach">Approach</a></li><li><a href="#latest">Letters and updates</a></li><li><a href="hq.html">Investor HQ</a></li></ul></div>
+      <div><h4>The fund</h4><ul><li><a href="dashboard.html">Live dashboard</a></li><li><a href="#strategies">Strategies</a></li><li><a href="#latest">Letters and updates</a></li><li><a href="hq.html">Investor HQ</a></li></ul></div>
       <div><h4>Records</h4><ul><li><a href="https://github.com/kishan77201/maple-momentum-mock-fund-">Code and trade ledger</a></li><li><a href="https://github.com/kishan77201/maple-momentum-mock-fund-/blob/main/research/rule_comparison.md">Rule comparison</a></li><li><button class="linklike" type="button" id="notice-open">Important information</button></li></ul></div>
     </div>
     <div class="legal">
@@ -346,7 +360,7 @@ function chart(rows) {
 function renderPerf(s) {
   const el = document.getElementById("perf");
   if (!s || s.phase === "prelaunch" || !s.series) {
-    el.innerHTML = `<div class="notice"><p>No track record yet. The beta makes its first trades at the market open on December 1, 2026, and the official record starts on January 4, 2027. Until then this space stays empty on purpose: a backtest is a hypothesis, not a result.</p></div>`;
+    el.innerHTML = `<div class="notice"><p>No track record yet. The multi-strategy beta makes its first trades at the market open on December 7, 2026, and the official record starts on January 4, 2027. Until then this space stays empty on purpose: a backtest is a hypothesis, not a result.</p></div>`;
     return;
   }
   const x = s.exposure || {};
@@ -357,7 +371,8 @@ function renderPerf(s) {
     ["Largest drop from a peak", fmtPct(s.max_drawdown)]];
   el.innerHTML = `<div class="figs">${figs.map(([k, v]) => `<div class="fig"><div class="k">${esc(k)}</div><div class="v">${v}</div></div>`).join("")}</div>`
     + (s.series.length >= 2 ? `<div class="chart">${chart(s.series)}
-      <div class="legend"><span><i style="background:${COLORS.nav}"></i>Fund</span><span><i style="background:${COLORS.xiu}"></i>XIU</span><span><i style="background:${COLORS.ew}"></i>Equal-weight TSX 60</span></div></div>` : "")
+      <div class="legend"><span><i style="background:${COLORS.nav}"></i>Fund</span><span><i style="background:${COLORS.xiu}"></i>XIU</span><span><i style="background:${COLORS.ew}"></i>${esc(s.alt_label || "Equal-weight TSX 60")}</span></div></div>` : "")
+    + (s.sleeves && s.sleeves.length ? `<table class="sleeves"><thead><tr><th>Strategy</th><th class="n">Capital</th><th class="n">Share (target)</th><th class="n">Return</th><th class="n">Gross</th><th class="n">Net</th></tr></thead><tbody>${s.sleeves.map(x => `<tr><td>${esc(x.name)}</td><td class="n">${fmtMoney(x.nav)}</td><td class="n">${Math.round(x.share * 100)}% (${Math.round(x.target_share * 100)}%)</td><td class="n">${fmtPct(x.return)}</td><td class="n">${Math.round(x.gross * 100)}%</td><td class="n">${fmtPct(x.net, 0)}</td></tr>`).join("")}</tbody></table>` : "")
     + `<p class="source">As of ${fmtDate(s.asof)}. Growth of 100 since inception, after trading costs and borrow fees. Source: Yahoo Finance prices.</p>`;
 }
 
@@ -380,18 +395,20 @@ function renderTicket(t) {
   document.getElementById("t-what").textContent = `${t.shares.toLocaleString("en-CA")} ${t.ticker} at $${t.price.toFixed(2)}`;
   document.getElementById("t-facts").innerHTML = t.facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
   document.getElementById("t-why").textContent = t.rationale;
-  document.getElementById("t-stamp").textContent = `${t.rule_label}. ${t.label}`;
+  document.getElementById("t-stamp").textContent = `${t.strategy ? t.strategy + ". " : ""}${t.rule_label}. ${t.label}`;
 }
 
 function renderFeed(s) {
   const items = [
     { date: "2026-11-30", cat: "Research", title: "How the rules were chosen", href: "https://github.com/kishan77201/maple-momentum-mock-fund-/blob/main/research/rule_comparison.md",
-      text: "Eight versions of the rules backtested on real prices since 2021, including what the short book and the index hedge cost." },
-    { date: "2026-12-01", cat: "Fund update", title: "The beta begins at the market open", href: "#approach",
-      text: "A one-month shakedown on real prices. The official track record starts fresh on January 4, 2027." },
+      text: "Eight versions of the fund backtested on real prices since 2021, including each strategy on its own, no leverage and double costs." },
+    { date: "2026-11-30", cat: "Fund update", title: "Maple Momentum becomes a multi-strategy fund", href: "#strategies",
+      text: "Global macro and quantitative trading now take 65% of the capital, alongside long/short equity and merger arbitrage." },
+    { date: "2026-12-07", cat: "Fund update", title: "The beta begins at the market open", href: "#strategies",
+      text: "A shakedown on real prices through December. The official track record starts fresh on January 4, 2027." },
   ];
   const t = s && s.latest_trade;
-  if (t) items.push({ date: t.date, cat: "Trade", title: `${SIDE[t.side] || t.side}: ${t.ticker}`, href: "dashboard.html", text: t.rationale });
+  if (t) items.push({ date: t.date, cat: t.strategy ? `Trade, ${t.strategy.toLowerCase()}` : "Trade", title: `${SIDE[t.side] || t.side}: ${t.ticker}`, href: "dashboard.html", text: t.rationale });
   for (const l of (s && s.letters) || []) items.push({ date: l.date || "", cat: "Letter", title: l.title, href: l.href, text: l.summary });
   items.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
   document.getElementById("feed").innerHTML = items.map(i => `<li><div class="meta"><span class="cat">${esc(i.cat)}</span>${i.date ? fmtDate(i.date) : ""}</div>

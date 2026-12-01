@@ -1,1 +1,1 @@
-{"phase": "prelaunch", "live": false, "beta_start": "2026-12-07", "live_start": "2027-01-04", "letters": []}
+{"phase": "prelaunch", "live": false, "beta_start": "2026-12-07", "multi": true, "alt_label": "60/40 Canadian balanced", "sleeve_targets": [{"key": "macro", "name": "Global macro", "share": 0.35}, {"key": "quant", "name": "Quantitative trading", "share": 0.3}, {"key": "equity_ls", "name": "Long/short equity", "share": 0.2}, {"key": "merger_arb", "name": "Merger arbitrage", "share": 0.15}], "live_start": "2027-01-04", "letters": []}

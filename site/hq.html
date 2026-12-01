@@ -127,6 +127,8 @@ details.report .body h1{font:400 1.6rem var(--serif)} details.report .body h2{fo
 .tip i{display:inline-block;width:10px;height:2px;margin-right:7px;vertical-align:middle}
 .legend{display:flex;flex-wrap:wrap;gap:20px;font:500 .85rem var(--sans);color:var(--muted);margin:12px 2px 0}
 .legend i{display:inline-block;width:20px;height:2px;margin-right:7px;vertical-align:middle}
+.alloc{display:flex;height:10px;gap:2px;margin:0 0 20px}
+i.sw{display:inline-block;width:9px;height:9px;margin-right:10px}
 .chartnote{color:var(--muted);font-size:.86rem;margin:12px 0 0;max-width:80ch}
 footer{background:var(--night);color:rgba(233,238,235,.62);font-size:.84rem;padding:36px 0 44px}
 footer p{max-width:70em;margin:0}
@@ -147,10 +149,10 @@ footer p{max-width:70em;margin:0}
 
 <div class="lock" id="lock">
   <div class="brandside">
-    <a class="mark" href="index.html"><span class="seal" aria-hidden="true">M</span><span class="word">Maple Momentum<small>Long/short equity, Toronto</small></span></a>
+    <a class="mark" href="index.html"><span class="seal" aria-hidden="true">M</span><span class="word">Maple Momentum<small>Multi-strategy, Toronto</small></span></a>
     <div>
       <h1>Investor HQ</h1>
-      <p>The fund's full record in one place: performance against the TSX 60, every trade and its reason, the research behind the rules, and what comes next.</p>
+      <p>The fund's full record in one place: performance by strategy and against the market, every trade and its reason, the research behind the rules, and what comes next.</p>
     </div>
     <p class="fine">A paper fund built for learning. No real money is invested.</p>
   </div>
@@ -198,6 +200,13 @@ footer p{max-width:70em;margin:0}
       <div id="latest"></div>
     </section>
 
+    <section aria-labelledby="h-strat" id="strat-sec" hidden>
+      <h2 id="h-strat">Strategies</h2>
+      <p class="sub">Each strategy runs on its own capital. Live columns fill in once the beta trades; backtest columns are simulated on real prices since January 2021, after costs, borrow and cash interest.</p>
+      <div class="alloc" id="alloc" role="img" aria-label="Capital split between strategies"></div>
+      <div class="scroll"><table id="strat"><thead><tr><th>Strategy</th><th class="n">Target</th><th class="n">Capital now</th><th class="n">Return</th><th class="n">Gross</th><th class="n">Backtest / yr</th><th class="n">Sharpe</th><th class="n">Worst drop</th><th class="n">Corr. XIU</th></tr></thead><tbody></tbody></table></div>
+    </section>
+
     <section aria-labelledby="h-chart">
       <h2 id="h-chart">Fund progress</h2>
       <p class="sub">Growth of 100 since the start, after trading costs and borrow fees, against XIU (the TSX 60).</p>
@@ -231,7 +240,7 @@ footer p{max-width:70em;margin:0}
 
     <section aria-labelledby="h-ev">
       <h2 id="h-ev">How the rules were chosen</h2>
-      <p class="sub">Each version of the rules, simulated on real prices from January 2021. The backtest mostly uses today's TSX 60 list, which flatters longs and penalizes shorts, so the versions are compared with each other, not with the market.</p>
+      <p class="sub">Each version of the fund, simulated on real prices from January 2021. Compare the versions with each other: the equity book mostly uses today's TSX 60 list, and merger arbitrage uses an ETF stand-in before the live deal list.</p>
       <div class="bars" id="bars" role="img" aria-label="Sharpe ratio by version of the rules"></div>
       <div class="scroll" style="margin-top:28px"><table id="cmp"><thead><tr><th>Version</th><th class="n">Return / yr</th><th class="n">Sharpe</th><th class="n">Worst drop</th><th class="n">Beta</th><th class="n">Avg net</th></tr></thead><tbody></tbody></table></div>
     </section>
@@ -333,7 +342,9 @@ function renderPublic(hq, site) {
   $('#built').textContent = fmtDate(hq.built);
   $('#eyeline').textContent = phase === 'live' ? 'Official track record' : phase === 'beta' ? 'Beta, December 2026' : 'Pre-launch';
   $('#headline').textContent = phase === 'live' ? 'The fund is live' : phase === 'beta' ? 'The fund is in its beta month' : 'The fund is getting ready to launch';
-  $('#lede').textContent = `${f.name} is a C$${Math.round(f.capital / 1000)}K paper hedge fund on the TSX 60: long the strongest stocks, short the weakest, every trade explained.` +
+  $('#lede').textContent = (f.sleeves && f.sleeves.length
+    ? `Maple Momentum is a C$${Math.round(f.capital / 1000)}K multi-strategy paper hedge fund: ${f.sleeves.map((x) => `${x.name.toLowerCase()} ${plainPct(x.share)}`).join(', ')}. Every trade is explained.`
+    : `${f.name} is a C$${Math.round(f.capital / 1000)}K paper hedge fund on the TSX 60: long the strongest stocks, short the weakest, every trade explained.`) +
     (next ? ` Next: ${next.label.toLowerCase()} (${fmtDate(next.date)}).` : '');
   const figs = $('#figs');
   const add = (v, k) => { const d = el('div', 'fig'); d.append(el('div', 'k', k), el('div', 'v', v)); figs.append(d); };
@@ -358,9 +369,15 @@ function renderPublic(hq, site) {
     add(money(f.capital), 'Starting capital (paper)');
     add(fmtDate(f.beta_start), 'Beta starts');
     add(fmtDate(f.live_start), 'Official record starts');
-    add(`${plainPct(f.long_target)} / ${plainPct(f.short_target)}`, 'Target long / short');
-    if (f.net_max != null) add(plainPct(f.net_max), 'Net exposure limit');
+    if (f.sleeves && f.sleeves.length) {
+      add(String(f.sleeves.length), 'Strategies');
+      add(plainPct(f.sleeves.filter((x) => x.key === 'macro' || x.key === 'quant').reduce((a, x) => a + x.share, 0)), 'Capital in macro and quant');
+    } else {
+      add(`${plainPct(f.long_target)} / ${plainPct(f.short_target)}`, 'Target long / short');
+      if (f.net_max != null) add(plainPct(f.net_max), 'Net exposure limit');
+    }
   }
+  renderStrategies(hq, site);
   setupChart(hq, site);
   const tl = $('#milestones');
   tl.replaceChildren(...hq.milestones.map((m) => { const li = el('li', m.status); li.append(el('span', 'd', fmtDate(m.date)), el('span', '', m.label)); return li; }));
@@ -382,11 +399,33 @@ function renderPublic(hq, site) {
   fillTable('#autos', hq.automations, [['name'], ['schedule', null, 'muted'], ['does', null, 'muted']]);
 }
 
+// ---------- strategies
+function renderStrategies(hq, site) {
+  const sec = $('#strat-sec');
+  const targets = (hq.fund.sleeves || []);
+  if (!targets.length) { sec.hidden = true; return; }
+  sec.hidden = false;
+  const live = Object.fromEntries(((site && site.sleeves) || []).map((x) => [x.key, x]));
+  const bt = Object.fromEntries((hq.sleeve_backtest || []).map((x) => [x.name, x]));
+  const COL = { macro: '#1E4A3D', quant: '#3E6B5B', equity_ls: '#B08D3C', merger_arb: '#9AA6A1' };
+  $('#alloc').replaceChildren(...targets.map((x) => { const sp = el('span'); sp.style.flex = String(x.share * 100); sp.style.background = COL[x.key] || '#9AA6A1'; return sp; }));
+  const body = $('#strat tbody');
+  body.replaceChildren(...targets.map((x) => {
+    const L = live[x.key], B = bt[x.name];
+    const tr = el('tr');
+    const name = el('td'); const sw = el('i', 'sw'); sw.style.background = COL[x.key]; name.append(sw, x.name);
+    tr.append(name, el('td', 'n', plainPct(x.share)), el('td', 'n', L ? money(L.nav) : '—'), el('td', 'n', L ? pct(L.return) : '—'),
+      el('td', 'n', L ? plainPct(L.gross) : '—'), el('td', 'n', B ? pct(B.ann_return) : '—'), el('td', 'n', B ? B.sharpe.toFixed(2) : '—'),
+      el('td', 'n', B ? pct(B.max_drawdown) : '—'), el('td', 'n', B ? B.corr_xiu.toFixed(2) : '—'));
+    return tr;
+  }));
+}
+
 // ---------- progress chart
 const CHART = { mode: null, data: {} };
 const LINES = {
   real: [['fund', 'Fund', '#1E4A3D', 2.4], ['xiu', 'XIU', '#9AA6A1', 1.6], ['ew', 'Equal-weight TSX 60', '#B08D3C', 1.4]],
-  sim: [['fund', 'Current rules (simulated)', '#1E4A3D', 2.4], ['xiu', 'XIU', '#9AA6A1', 1.6], ['long_only', 'Long-only design (simulated)', '#B08D3C', 1.4]],
+  sim: [['fund', 'Multi-strategy fund (simulated)', '#1E4A3D', 2.4], ['xiu', 'XIU', '#9AA6A1', 1.6], ['alt', 'Previous design (simulated)', '#B08D3C', 1.4]],
 };
 
 function setupChart(hq, site) {
@@ -396,6 +435,8 @@ function setupChart(hq, site) {
   })() : null;
   const sim = hq.backtest_curve && hq.backtest_curve.series && hq.backtest_curve.series.length >= 2 ? hq.backtest_curve.series : null;
   CHART.data = { real, sim, phase: site && site.phase };
+  if (site && site.alt_label) LINES.real[2][1] = site.alt_label;
+  if (hq.backtest_curve && hq.backtest_curve.alt_label) LINES.sim[2][1] = hq.backtest_curve.alt_label + ' (simulated)';
   $('#mode-real').disabled = !real;
   $('#mode-sim').disabled = !sim;
   $('#mode-real').onclick = () => setMode('real');
@@ -412,7 +453,7 @@ function setMode(m) {
   $('#chartnote').textContent = m === 'real'
     ? (d.phase === 'beta' ? 'Beta results: a December 2026 shakedown run on real prices. The official record starts fresh on January 4, 2027.' : 'Real paper-trading results since the official start, filled at real opening prices and marked at each close.')
     : m === 'sim'
-      ? 'Simulated backtest on real prices since January 2021: not real results. It mostly uses today\'s TSX 60 list, which flatters longs and penalizes shorts.' + (d.real ? '' : ' Real results replace this view once the beta has traded for a few days.')
+      ? 'Simulated backtest on real prices since January 2021: not real results. The long/short equity book mostly uses today\'s TSX 60 list, and merger arbitrage is stood in for by a merger-arbitrage ETF before the live deal list starts.' + (d.real ? '' : ' Real results replace this view once the beta has traded for a few days.')
       : 'The chart appears once the beta has traded for a few days.';
   drawChart();
 }

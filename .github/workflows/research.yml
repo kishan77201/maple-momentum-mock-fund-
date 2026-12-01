@@ -49,5 +49,6 @@ jobs:
           git config user.email "fund-bot@users.noreply.github.com"
           git add research/ data/ docs/
           git diff --cached --quiet || git commit -m "Research: rule comparison on real prices $(date -u +%F)"
+          git stash --include-untracked || true   # drop leftovers that were not meant to be committed
           git pull --rebase -X theirs   # on a clash in generated files, keep this run's output
           git push

@@ -38,5 +38,6 @@ jobs:
           git config user.email "fund-bot@users.noreply.github.com"
           for p in fund.db beta.db letters docs data; do [ -e "$p" ] && git add "$p"; done
           git diff --cached --quiet || git commit -m "Daily run $(date -u +%F)"
+          git stash --include-untracked || true   # drop leftovers that were not meant to be committed
           git pull --rebase -X theirs   # on a clash in generated files, keep this run's output
           git push
