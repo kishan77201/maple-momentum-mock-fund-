@@ -7,6 +7,7 @@ on:
   schedule:
     - cron: "50 14 * * 1-5"   # 9:50 am Toronto in winter (EST)
     - cron: "50 13 * * 1-5"   # 9:50 am Toronto in summer (EDT); before the open in winter, so it does nothing
+    - cron: "35 15 * * 1-5"   # backup at 10:35 am (EST): a repeat run does nothing new
   workflow_dispatch: {}
 
 permissions:

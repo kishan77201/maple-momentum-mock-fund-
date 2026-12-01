@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import math
 
+import numpy as np
 import pandas as pd
 
 import config
@@ -36,6 +37,7 @@ RULE_TEXT = {
     "deal_resize": "Merger arbitrage: deal position moved back toward its target size",
     "deal_exit": "Merger arbitrage: the deal closed, was terminated, or its spread was earned",
     "deal_break_stop": "Merger arbitrage: target fell far enough below entry to signal the deal may break",
+    "short_recall": "Stock loan recalled: the lender asked for the shares back, so the short had to be covered",
     "gross_trim": "Daily risk check: price moves pushed the book above 110% of its gross exposure limit",
     "arb_etf": "Merger arbitrage: capital not committed to individual deals held in a merger-arbitrage ETF",
     "new_long": "Monthly rebalance: stock entered the top-15 eligible longs",
@@ -79,7 +81,28 @@ class EquityLongShort:
 
     @staticmethod
     def plan_risk(ledger, pos, hist, fill, nav, date):
-        return _plan_risk(pos, hist, fill, nav, ledger.cash, float(ledger.get("exposure_scale", 1.0)))
+        orders = _plan_risk(pos, hist, fill, nav, ledger.cash, float(ledger.get("exposure_scale", 1.0)))
+        return orders + _recalls(pos, hist, date, {o["ticker"] for o in orders})
+
+
+def _recalls(pos, hist, date, skip) -> list:
+    """Stock lenders sometimes recall shares, forcing a cover; far more often after a market drop."""
+    import hashlib
+    if config.RECALL_DAILY_P <= 0 or len(hist) < 3 or config.BENCHMARK not in hist:
+        return []
+    x = hist[config.BENCHMARK].dropna()
+    stress = len(x) > 2 and x.iloc[-1] / x.iloc[-2] - 1 < -0.03
+    p = config.RECALL_STRESS_P if stress else config.RECALL_DAILY_P
+    out = []
+    for t, q in pos.items():
+        if q["shares"] >= 0 or t == config.BENCHMARK or t in skip:
+            continue
+        u = int(hashlib.sha256(f"{date:%Y-%m-%d}:{t}:recall".encode()).hexdigest()[:8], 16) / 0xFFFFFFFF
+        if u < p:
+            out.append(_order(t, -q["shares"], q["shares"], "short_recall", {
+                "reason": "the stock lender recalled the shares" + (" after a sharp market drop" if stress else ""),
+                "market_stress": bool(stress)}))
+    return out
 
 
 DEFAULT_STRATEGY = EquityLongShort()
@@ -123,13 +146,22 @@ def _open(ledger, hist, yday, fill, date, d, explain, at="market open", strategy
         ledger.set("inception", d)
         ledger.cash = ledger.capital if ledger.capital is not None else config.START_CAPITAL
     elif config.CASH_INTEREST and config.RATE_TICKER in hist.columns and pd.notna(yday.get(config.RATE_TICKER)):
-        rate = float(yday[config.RATE_TICKER]) / 100            # 13-week T-bill yield, in %
+        rate = float(yday[config.RATE_TICKER]) / 100            # Bank of Canada policy rate, in %
         c = ledger.cash
         r = rate if c >= 0 else rate + config.CASH_BORROW_SPREAD
         interest = c * r / 252
         if abs(interest) > 0.005:
             ledger.cash = c + interest
             ledger.add_fee(d, "interest", -interest)             # a negative fee is income
+    if (not inception and config.FX_HEDGE and getattr(strategy, "fx_hedged", False)
+            and config.US_RATE_TICKER in hist.columns and config.RATE_TICKER in hist.columns):
+        gap = (float(yday[config.US_RATE_TICKER]) - float(yday[config.RATE_TICKER])) / 100
+        usd = sum(p["shares"] * float(yday[t]) for t, p in ledger.positions().items()
+                  if not t.endswith(".TO") and t not in config.CURRENCY_ETFS and pd.notna(yday.get(t)))
+        carry = usd * gap / 252                                   # hedging US$ into C$ costs the rate gap
+        if np.isfinite(carry) and abs(carry) > 0.005:
+            ledger.cash = ledger.cash - carry
+            ledger.add_fee(d, "fx_hedge", carry)
 
     short_value = 0.0
     for t, p in ledger.positions().items():

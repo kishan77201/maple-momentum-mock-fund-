@@ -53,6 +53,11 @@ def _save(path, obj):
         json.dump(obj, fh, indent=1, default=float)
 
 
+def _prices():
+    from data import _read_cache
+    return _read_cache()
+
+
 def state() -> dict:
     return _load(_path("state.json"), {"reputation": 50.0, "last_event": None, "last_pitch": None, "prospects": []})
 
@@ -118,8 +123,8 @@ def record(path: str) -> dict:
         bt = 0.0
     cash = 0.03
     try:
-        from data import _read_cache
-        px = _read_cache()
+        from data import _read_cache, add_canada_rate
+        px = add_canada_rate(_read_cache())
         if px is not None and config.RATE_TICKER in px:
             cash = float(px[config.RATE_TICKER].dropna().iloc[-1]) / 100
     except Exception:  # noqa: BLE001
@@ -140,7 +145,7 @@ def start_event(kind=None, severity=None) -> dict:
     name, path = act
     snap = snapshot(path)
     eid = f"{today():%Y-%m-%d}-ev{len(all_events()) + 1}"
-    ev = events.new_event(eid, snap["holdings"], sector_of, snap["nav"], kind, severity)
+    ev = events.new_event(eid, snap["holdings"], sector_of, snap["nav"], kind, severity, px=_prices())
     ev.update({"ledger": name, "created": f"{today():%Y-%m-%d}", "positions_as_of": snap["date"]})
     _save(_path("events", f"{eid}.json"), ev)
     st = state()
@@ -156,7 +161,7 @@ def choose(item_id: str, choice: str) -> dict:
         ev = _load(p)
         if ev["status"] != "open":
             raise SystemExit(f"{item_id} was already decided ({ev['choice']}).")
-        ev = events.decide(ev, choice)
+        ev = events.decide(ev, choice, px=_prices())
         ev["decided_on"] = f"{today():%Y-%m-%d}"
         _save(p, ev)
         st["reputation"] = max(0.0, min(100.0, st["reputation"] + ev["reputation_change"]))
@@ -190,10 +195,11 @@ def hold_pitch() -> dict:
     st = state()
     n = len(all_pitches()) + 1
     used = {pp["prospect"]["name"] for pp in all_pitches()}
-    prospect = outreach.new_prospect(f"{today():%Y-%m-%d}-p{n}", used)
     rec = record(path)
+    live_months = rec["months"] if name == "live" else 0.0           # the beta is not a track record
+    prospect = outreach.new_prospect(f"{today():%Y-%m-%d}-p{n}", used, live_months)
     s, why = outreach.score(prospect, rec, st["reputation"], prospect["id"])
-    dec = outreach.decide(prospect, s, rec["aum"])
+    dec = outreach.decide(prospect, s, rec["aum"], live_months)
     pitch = {"id": prospect["id"], "simulated": True, "ledger": name, "created": f"{today():%Y-%m-%d}",
              "prospect": prospect, "record": rec, "scoring": why, "aum_at_pitch": rec["aum"],
              "questions": [outreach.QUESTIONS[k] for k, _ in sorted(prospect["priorities"].items(), key=lambda kv: -kv[1])],
@@ -205,7 +211,7 @@ def hold_pitch() -> dict:
         pitch["status"] = "committed" if dec["amount"] else "declined"
         pitch["funding_date"] = _funding_date() if dec["amount"] else None
         pitch["fees"] = "2% and 20%" if dec["amount"] else ""
-        pitch["reputation_change"] = 1 if dec["amount"] else 0
+        pitch["reputation_change"] = (1 if dec["amount"] else 0) + (1 if dec["outcome"] == "introduction only" and s >= 0.6 else 0)
         st["reputation"] = max(0.0, min(100.0, st["reputation"] + pitch["reputation_change"]))
     st["last_pitch"] = pitch["created"]
     _save(_path("pitches", f"{pitch['id']}.json"), pitch)
@@ -262,9 +268,22 @@ def book_pending(base: Ledger, d: str, phase: str) -> list[str]:
             led.cash = led.cash + pi["amount"] * w
             base.db.execute("INSERT INTO transfers VALUES (?,?,?)", (d, s, pi["amount"] * w))
         base.db.execute("INSERT INTO flows VALUES (?,?,?,?)", (d, "subscription", pi["amount"], pi["prospect"]["name"]))
+        from fund import _perf_index
+        idx = _perf_index(base, d)
+        mg, pf = _fee_terms(pi.get("fees", ""))
+        invs = json.loads(base.get("investors", "[]"))
+        invs.append({"party": pi["prospect"]["name"], "amount": pi["amount"], "idx0": idx, "hwm": idx,
+                     "mgmt": mg, "perf": pf, "since": d})
+        base.set("investors", json.dumps(invs))
         base.set(f"booked:{pi['id']}", d)
         done.append(pi["id"])
     return done
+
+
+def _fee_terms(text: str) -> tuple[float, float]:
+    import re
+    nums = [float(x) / 100 for x in re.findall(r"(\d+(?:\.\d+)?)%", text or "")]
+    return (nums[0], nums[1]) if len(nums) >= 2 else (config.MGMT_FEE, config.PERF_FEE)
 
 
 def summary() -> dict:
@@ -272,7 +291,8 @@ def summary() -> dict:
     evs, pis = all_events(), all_pitches()
     return {"reputation": round(st["reputation"], 1),
             "events": [{k: e.get(k) for k in ("id", "created", "headline", "severity", "status", "choice", "path",
-                                                "result", "best_choice_in_hindsight", "ledger", "choices", "background")}
+                                                "result", "best_choice_in_hindsight", "ledger", "choices", "background",
+                                                "revealed", "kind")}
                        for e in evs],
             "pitches": [{"id": p["id"], "created": p["created"], "name": p["prospect"]["name"],
                          "type": p["prospect"]["type_label"], "ask": p["prospect"]["ask"], "outcome": p["outcome"],

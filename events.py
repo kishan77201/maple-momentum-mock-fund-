@@ -26,6 +26,7 @@ import hashlib
 import random
 
 import config
+import replay
 
 FACTORS = ["ca_eq", "us_eq", "intl_eq", "em_eq", "ca_bond", "us_bond", "us_long_bond", "gold", "commod", "oil",
            "usd", "eur", "jpy", "cad", "credit", "mom", "deal"]
@@ -198,9 +199,72 @@ def scenario(kind: str, severity: str, expo: dict, nav: float, gross: float) -> 
     return out
 
 
+def _choice_costs(gross: float, nav: float) -> dict:
+    return {"A": 0.0, "B": 0.5 * gross * nav * (2 * config.ETF_COST_BPS / 1e4) * 3, "C": 0.0,
+            "D": 0.5 * gross * nav * (config.ETF_COST_BPS / 1e4) * 3}
+
+
+def _replay_results(ev: dict, px, which: str) -> dict:
+    """Each choice's result (per sleeve and total) for a replay, on either the real 'after' path or a hypothetical."""
+    e = replay.EPISODES[ev["replay"]]
+    h, nav, gross = ev["holdings"], ev["nav_at_event"], ev["gross_at_event"]
+    r1 = replay.window_returns(px, *e["shock"])
+    first = replay.pnl_by_sleeve(h, r1)
+    if which == "actual":
+        r2 = replay.window_returns(px, *e["after"])
+    else:                                                     # half the shock again, or half of it recovered
+        r2 = r1 * (0.5 if which == "continues" else -0.5)
+    rest = replay.pnl_by_sleeve(h, r2)
+    shorts = replay.pnl_by_sleeve([x for x in h if x["sleeve"] == "equity_ls" and float(x["value"]) < 0], r2)
+    ht, hn, hp, _ = e["hedge"]
+    costs = _choice_costs(gross, nav)
+    out = {}
+    for c in CHOICES:
+        mult = {"A": 1.0, "B": 0.5, "C": 1.0, "D": 1.5}[c]
+        sleeves = {s: first[s] + mult * rest.get(s, 0.0) for s in first}
+        extra = 0.0
+        if c == "C":
+            if ht == "SHORTS":
+                sleeves["equity_ls"] = sleeves.get("equity_ls", 0.0) - 0.5 * shorts.get("equity_ls", 0.0)
+            else:
+                extra = hn * nav * float(r2.get(ht, 0.0)) - abs(hn) * nav * hp
+        out[c] = {"total": round(sum(sleeves.values()) + extra - costs[c], 2),
+                  "by_sleeve": {s: round(v, 2) for s, v in sleeves.items()}, "hedge": round(extra, 2),
+                  "cost": round(costs[c], 2)}
+    return out, sum(first.values()), sum(rest.values())
+
+
+def new_replay(event_id: str, holdings: list[dict], nav: float, px, which: int | None = None) -> dict:
+    r = _rng(event_id + ":replay")
+    i = which if which is not None else r.randrange(len(replay.EPISODES))
+    e = replay.EPISODES[i]
+    gross = sum(abs(float(x["value"])) for x in holdings) / nav if nav else 0.0
+    ev = {"id": event_id, "kind": "replay", "replay": i, "severity": "historical", "simulated": True,
+          "headline": e["headline"], "background": e["background"], "p_continue": 0.45,
+          "nav_at_event": round(nav, 2), "gross_at_event": round(gross, 3),
+          "holdings": [{"ticker": x["ticker"], "value": float(x["value"]), "sleeve": x["sleeve"]} for x in holdings],
+          "status": "open"}
+    cont, first, _ = _replay_results(ev, px, "continues")
+    reb, _, _ = _replay_results(ev, px, "rebounds")
+    ev["already_in_prices"] = round(first, 2)
+    choices = []
+    for c, (name, good, bad) in CHOICES.items():
+        if c == "C":
+            name = f"Hedge: {e['hedge'][3][0].lower()}{e['hedge'][3][1:]}"
+        lo, hi = sorted([cont[c]["total"], reb[c]["total"]])
+        choices.append({"key": c, "name": name, "benefit": good, "flaw": bad, "worst": lo, "best": hi,
+                        "if_continues": cont[c]["total"], "if_rebounds": reb[c]["total"]})
+    ev["choices"] = choices
+    ev["note"] = ("Modelled on a real past crisis, applied to today's positions with real historical prices. "
+                  "Which crisis, and what really happened next, is revealed after the choice.")
+    return ev
+
+
 def new_event(event_id: str, holdings: list[dict], sector_of, nav: float, kind: str | None = None,
-              severity: str | None = None) -> dict:
+              severity: str | None = None, px=None) -> dict:
     r = _rng(event_id)
+    if px is not None and (kind == "replay" or (kind is None and r.random() < 0.7)):
+        return new_replay(event_id, holdings, nav, px)
     kinds = list(TEMPLATES)
     has_deals = any(h["sleeve"] == "merger_arb" and h["ticker"] != config.ARB_ETF for h in holdings)
     if not has_deals:
@@ -225,11 +289,25 @@ def new_event(event_id: str, holdings: list[dict], sector_of, nav: float, kind: 
             "choices": choices, "scenarios": sc, "status": "open"}
 
 
-def decide(ev: dict, choice: str) -> dict:
-    """Draw the path (seeded by the event id, independent of the choice) and settle the result."""
+def decide(ev: dict, choice: str, px=None) -> dict:
+    """Settle the event. A replay uses what really happened next; a synthetic shock draws its path
+    (seeded by the event id, so it does not depend on the choice)."""
     choice = choice.upper()
     if choice not in CHOICES:
         raise ValueError("choice must be A, B, C or D")
+    if ev.get("kind") == "replay":
+        res_all, first, rest = _replay_results(ev, px, "actual")
+        path = "continues" if (rest < 0) == (first < 0) else "rebounds"
+        res = res_all[choice]
+        best = max(res_all, key=lambda c: res_all[c]["total"])
+        rep = {"A": 2, "B": 0, "C": 1, "D": -3}[choice] + (2 if res["total"] >= 0 else -1)
+        e = replay.EPISODES[ev["replay"]]
+        ev.update({"status": "decided", "choice": choice, "path": path, "result": res["total"],
+                   "by_sleeve": res["by_sleeve"], "hedge_pnl": res["hedge"], "cost": res["cost"],
+                   "best_choice_in_hindsight": best, "reputation_change": rep, "revealed": e["name"],
+                   "all_results": {c: v["total"] for c, v in res_all.items()},
+                   "window": {"shock": e["shock"], "after": e["after"]}})
+        return ev
     path = "continues" if _rng(ev["id"] + ":path").random() < ev["p_continue"] else "rebounds"
     res = ev["scenarios"][choice][path]
     best = max(ev["scenarios"], key=lambda c: ev["scenarios"][c][path]["total"])

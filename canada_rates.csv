@@ -1,0 +1,29 @@
+# Bank of Canada target for the overnight rate (%), by the date each level took effect.
+# Source: https://www.bankofcanada.ca/core-functions/monetary-policy/key-interest-rate/ (checked 2026-11-30).
+# Used as the fund's cash rate (Canadian dollars) and, with the US 13-week T-bill, for the cost of
+# hedging US-dollar ETFs back into Canadian dollars. Add a row after each Bank of Canada decision.
+date,rate
+2018-10-25,1.75
+2020-03-05,1.25
+2020-03-16,0.75
+2020-03-30,0.25
+2022-03-03,0.50
+2022-04-14,1.00
+2022-06-02,1.50
+2022-07-14,2.50
+2022-09-08,3.25
+2022-10-27,3.75
+2022-12-08,4.25
+2023-01-26,4.50
+2023-06-08,4.75
+2023-07-13,5.00
+2024-06-06,4.75
+2024-07-25,4.50
+2024-09-05,4.25
+2024-10-24,3.75
+2024-12-12,3.25
+2025-01-30,3.00
+2025-03-13,2.75
+2025-09-18,2.50
+2025-10-30,2.25
+2026-10-29,2.50

@@ -26,7 +26,7 @@ DOCS = "docs"
 RULE_LABEL = {**{r: "Weekly global macro rebalance" for r in ("macro_open", "macro_resize", "macro_close")},
               **{r: "Monthly trend rebalance" for r in ("trend_open", "trend_resize", "trend_close")},
               **{r: "Merger arbitrage" for r in ("deal_entry", "deal_resize", "deal_exit", "arb_etf")},
-              "deal_break_stop": "Merger arbitrage risk check", "gross_trim": "Daily risk check",
+              "deal_break_stop": "Merger arbitrage risk check", "gross_trim": "Daily risk check", "short_recall": "Stock loan recall",
               **{r: "Monthly rebalance" for r in ("new_long", "exit_long", "new_short", "cover_short", "resize",
                                                   "hedge", "new_position", "exit")},
               **{r: "Daily risk check" for r in ("trailing_stop", "trim", "short_stop", "short_trim")}}
@@ -90,6 +90,24 @@ def _ticket(ledger: Ledger) -> dict | None:
             "price": r["price"], "rule_label": RULE_LABEL.get(rule, rule), "facts": facts,
             "rationale": r["rationale"], "label": "Latest trade, filled at that day's opening price.",
             "strategy": config.SLEEVE_NAMES.get(r["sleeve"], "") if "sleeve" in r.keys() else ""}
+
+
+def _risk(ledger: Ledger, nav: pd.DataFrame) -> dict | None:
+    """1-day value at risk and real-crisis stress tests on today's positions."""
+    try:
+        import replay
+        from data import _read_cache
+        px = _read_cache()
+        last = nav.index[-1].strftime("%Y-%m-%d")
+        h = pd.read_sql("SELECT ticker, value, sleeve FROM holdings_daily WHERE date=?", ledger.db,
+                        params=(last,)).to_dict("records")
+        if px is None or not h:
+            return None
+        aum = float(nav["aum"].iloc[-1])
+        return {"asof": last, **replay.value_at_risk(h, aum, px), "stress": replay.stress_tests(h, aum, px)}
+    except Exception as e:  # noqa: BLE001  (risk figures are a report; never let them stop the site)
+        print(f"  risk figures skipped: {e}")
+        return None
 
 
 def _letters(nav: pd.DataFrame | None, src: str = config.LETTERS_DIR, sub: str = "letters",
@@ -172,6 +190,7 @@ def build(db_path: str = config.DB_PATH) -> str:
             "exposure": exposures(ledger.db, nav.index[-1].strftime("%Y-%m-%d")),
             "series": series, "latest_trade": _ticket(ledger), "sleeves": sleeve_stats(ledger.db),
             "aum": float(nav["aum"].iloc[-1]),
+            "risk": _risk(ledger, nav),
             "event_pnl": float(pd.read_sql("SELECT COALESCE(SUM(pnl),0) AS s FROM pnl_daily WHERE book='Event'",
                                            ledger.db)["s"].iloc[0])})
         ledger.db.close()

@@ -46,10 +46,22 @@ DEAL_BREAK_STOP = 0.15              # exit if the target closes 15% below the en
 DEAL_TAKE = 0.003                   # exit once the remaining spread is below 0.3%
 ARB_ETF = "MNA"                     # IQ Merger Arbitrage ETF: holds the sleeve's uncommitted capital
 
-# Cash: positive cash earns, borrowed cash pays, the 13-week T-bill rate (plus a spread to borrow)
+# Cash: positive cash earns, and borrowed cash pays, the Bank of Canada policy rate (plus a spread to borrow)
 CASH_INTEREST = True
-RATE_TICKER = "^IRX"
+RATE_TICKER = "CA_RATE"             # from canada_rates.csv
+US_RATE_TICKER = "^IRX"             # US 13-week T-bill, for the currency-hedge cost
 CASH_BORROW_SPREAD = 0.005
+FX_HEDGE = True                     # US-dollar ETFs are hedged to C$: pay (or earn) the US minus Canadian rate gap
+CURRENCY_ETFS = ("UUP", "FXE", "FXY", "FXC")   # explicit currency positions: not hedged
+
+# Running a real fund: operating expenses (audit, administration, legal, data) and fees on outside money
+OPEX_RATE = 0.0075                  # 0.75% a year of assets, accrued daily
+MGMT_FEE = 0.02                     # outside investors pay 2% a year (or their negotiated rate)...
+PERF_FEE = 0.20                     # ...and 20% of gains above their high-water mark, charged each January
+
+# Short-sale recalls: the lender can demand stock back; the fund must then cover
+RECALL_DAILY_P = 0.0005             # chance per short per day in normal markets (about 12% a year)
+RECALL_STRESS_P = 0.01              # after a day when XIU falls more than 3%
 
 # --- Long/short equity sleeve -------------------------------------------
 N_HOLDINGS = 15                     # top-ranked eligible stocks held

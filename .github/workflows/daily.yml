@@ -6,6 +6,7 @@ name: daily-fund-run
 on:
   schedule:
     - cron: "30 22 * * 1-5"   # 22:30 UTC = 5:30 pm Toronto (EST), 6:30 pm in EDT
+    - cron: "45 23 * * 1-5"   # backup: GitHub sometimes skips a scheduled run; a repeat run does nothing new
   workflow_dispatch: {}        # lets you trigger a run by hand from the Actions tab
 
 permissions:

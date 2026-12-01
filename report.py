@@ -303,15 +303,16 @@ def write_letter(ledger: Ledger, month: str, out_dir: str = config.LETTERS_DIR) 
                 L.append(f"| {s['name']} | C${s['nav']:,.0f} | {s['share']:.0%} ({s['target_share']:.0%}) | "
                          f"{_p(s['return'])} | {s['gross']:.0%} | {s['net']:+.0%} |")
         L += ["", "## Where the month's P&L came from (C$)", "",
-              "| Strategy | Positions | Simulated events | Trading costs | Borrow fees | Cash interest | Total |",
-              "| --- | --- | --- | --- | --- | --- | --- |"]
+              "| Strategy | Positions | Simulated events | Trading costs | Borrow fees | Hedging, fees and expenses | Cash interest | Total |",
+              "| --- | --- | --- | --- | --- | --- | --- | --- |"]
         for k in config.SLEEVES:
             fk = fee_s[fee_s["sleeve"] == k].set_index("kind")["a"]
             pos_pnl, cst = pnl_s.get(k, 0.0), cost_s.get(k, 0.0)
             bor, intr = fk.get("borrow", 0.0), -fk.get("interest", 0.0)
             evp = ev_s.get(k, 0.0)
+            oth = sum(fk.get(x, 0.0) for x in ("fx_hedge", "expenses", "mgmt_fee", "perf_fee"))
             L.append(f"| {config.SLEEVE_NAMES[k]} | {pos_pnl:+,.0f} | {evp:+,.0f} | {-cst:+,.0f} | {-bor:+,.0f} | "
-                     f"{intr:+,.0f} | {pos_pnl + evp - cst - bor + intr:+,.0f} |")
+                     f"{-oth:+,.0f} | {intr:+,.0f} | {pos_pnl + evp - cst - bor - oth + intr:+,.0f} |")
         L += desk_section(db, month)
         L += ["", "Capital is reset to the target shares on the first trading day of each quarter. Mock fees "
               "(2% management, 20% performance above a high-water mark) are shown for illustration only.", ""]

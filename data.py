@@ -24,6 +24,19 @@ def tickers_needed() -> list[str]:
     return list(dict.fromkeys(t))
 
 
+RATES_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "canada_rates.csv")
+
+
+def add_canada_rate(df: pd.DataFrame) -> pd.DataFrame:
+    """Add CA_RATE: the Bank of Canada policy rate (%) in force on each date (the fund's cash rate)."""
+    if df is None or df.empty:
+        return df
+    r = pd.read_csv(RATES_FILE, comment="#", parse_dates=["date"]).set_index("date")["rate"]
+    df = df.copy()
+    df["CA_RATE"] = r.reindex(df.index.union(r.index)).ffill().reindex(df.index)
+    return df
+
+
 def load_prices(start: str, end: str | None = None) -> pd.DataFrame:
     """Adjusted daily closes, one column per ticker."""
     return load_bars(start, end)[0]
@@ -60,7 +73,7 @@ def load_bars(start: str, end: str | None = None, intraday: bool = False):
         if cached is None:
             raise RuntimeError(f"Yahoo Finance download failed ({e}) and no cache exists.") from e
         print(f"WARNING: Yahoo Finance download failed ({e}); using cached prices.", file=sys.stderr)
-        return _slice(cached, start, end), (None if cached_o is None else _slice(cached_o, start, end))
+        return add_canada_rate(_slice(cached, start, end)), (None if cached_o is None else _slice(cached_o, start, end))
 
     if intraday:
         fresh = fresh[fresh.index < toronto_today()]
@@ -71,7 +84,7 @@ def load_bars(start: str, end: str | None = None, intraday: bool = False):
         merged_o = fresh_o if cached_o is None else fresh_o.combine_first(cached_o)
         _write_cache(merged_o, OPEN_CACHE)
         merged_o = _slice(_clean(merged_o, fill=False), start, end)
-    return _slice(_clean(merged), start, end), merged_o
+    return add_canada_rate(_slice(_clean(merged), start, end)), merged_o
 
 
 def demo_prices(start: str = "2021-01-01", end: str = "2026-11-27", seed: int = 7) -> pd.DataFrame:
@@ -102,7 +115,7 @@ def demo_prices(start: str = "2021-01-01", end: str = "2026-11-27", seed: int = 
         df[t] = 40 * np.exp(np.cumsum(r2.normal(np.repeat(regimes, 120)[:n], v / np.sqrt(252))))
     df["^TNX"] = 3.5 + np.cumsum(r2.normal(0, 0.04, n)).clip(-2.5, 2.5)
     df["^IRX"] = (3.0 + np.cumsum(r2.normal(0, 0.03, n))).clip(0.05, 6)
-    return _clean(df)
+    return add_canada_rate(_clean(df))
 
 
 def _clean(df: pd.DataFrame, fill: bool = True) -> pd.DataFrame:

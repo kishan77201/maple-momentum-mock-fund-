@@ -41,6 +41,19 @@ TYPES = {
                     wants={"drawdown": 0.30, "sharpe": 0.25, "reputation": 0.25, "track": 0.20},
                     fee_sensitive=True),
 }
+# Minimum LIVE track record (months) before each kind of investor will commit money, and what their
+# due diligence needs. Institutions also want audited statements and an independent administrator,
+# which a fund has only after its first year.
+MIN_TRACK = {"hnw": 0, "family_office": 6, "advisor": 12, "fund_of_funds": 12, "endowment": 24, "pension": 36}
+DILIGENCE = {
+    "hnw": "Must qualify as an accredited investor (in Ontario, roughly C$1M of financial assets); reads the offering memorandum.",
+    "family_office": "Wants six months of live results, a call with the manager, and the offering memorandum.",
+    "advisor": "Needs a year of live results, an independent administrator, and platform approval.",
+    "fund_of_funds": "Runs operational due diligence: audited financials, administrator, prime broker, compliance.",
+    "endowment": "Investment committee approval; at least two years of live results and audited financials.",
+    "pension": "At least three years of live results, institutional-grade operations, and capacity for a large ticket.",
+}
+
 FIRST = ["Cedar Row", "Northgate", "Harbourline", "Juniper Ridge", "Glenmore", "Bayfield", "Whitestone", "Kestrel",
          "Ashbury", "Lakeview Crest", "Birchmount", "Stonehaven", "Larkspur", "Riverbend", "Thornbury", "Westmere"]
 SUFFIX = {"family_office": "Family Office", "endowment": "University Endowment", "pension": "Employees' Pension Plan",
@@ -74,9 +87,11 @@ def _rng(seed: str) -> random.Random:
     return random.Random(int(hashlib.sha256(seed.encode()).hexdigest()[:12], 16))
 
 
-def new_prospect(pid: str, used_names: set[str]) -> dict:
+def new_prospect(pid: str, used_names: set[str], months: float = 99.0) -> dict:
+    """Investors who could actually commit are three times as likely to take the meeting."""
     r = _rng(pid)
-    kind = r.choice(list(TYPES))
+    kinds = list(TYPES)
+    kind = r.choices(kinds, weights=[3 if months >= MIN_TRACK[k] else 1 for k in kinds])[0]
     t = TYPES[kind]
     for _ in range(50):
         name = f"{r.choice(FIRST)} {SUFFIX[kind]}"
@@ -85,7 +100,8 @@ def new_prospect(pid: str, used_names: set[str]) -> dict:
     lo, hi = t["ask"]
     ask = round(r.uniform(lo, hi) / 50_000) * 50_000
     return {"id": pid, "name": name, "fictional": True, "type": kind, "type_label": t["label"],
-            "ask": ask, "priorities": t["wants"], "fee_sensitive": t["fee_sensitive"], "status": "prospect"}
+            "ask": ask, "priorities": t["wants"], "fee_sensitive": t["fee_sensitive"], "status": "prospect",
+            "min_track_months": MIN_TRACK[kind], "diligence": DILIGENCE[kind]}
 
 
 def score(prospect: dict, record: dict, reputation: float, seed: str) -> tuple[float, dict]:
@@ -109,10 +125,17 @@ def score(prospect: dict, record: dict, reputation: float, seed: str) -> tuple[f
                "score": round(s, 3)}
 
 
-def decide(prospect: dict, s: float, aum: float) -> dict:
+def decide(prospect: dict, s: float, aum: float, months: float = 99.0) -> dict:
     """Outcome from the score. Caps any one investor at 40% of the fund after the money arrives."""
     ask = prospect["ask"]
     cap = 0.4 * aum / 0.6                             # x / (aum + x) <= 40%
+    need = prospect.get("min_track_months", 0)
+    if months < need:
+        wait = max(1, round(need - months))
+        return {"outcome": "introduction only", "amount": 0,
+                "note": (f"A good first meeting, but their minimum is {need} months of live results and the fund has "
+                         f"{months:.0f}. They asked to stay in touch and revisit in about {wait} months."
+                         + (" They liked the pitch." if s >= 0.6 else ""))}
     if s < 0.40:
         out = {"outcome": "declined", "amount": 0,
                "note": "Too early: they asked to revisit after more of a live track record."}

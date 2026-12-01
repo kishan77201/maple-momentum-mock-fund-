@@ -313,7 +313,9 @@ def cmd_desk(args):
         if not (args.item and args.choice):
             raise SystemExit("usage: run.py desk choose <id> <A|B|C|D>")
         out = desk.choose(args.item, args.choice)
-    out.pop("scenarios", None) if isinstance(out, dict) else None
+    if isinstance(out, dict):
+        out.pop("scenarios", None)
+        out.pop("holdings", None)
     print(json.dumps(out, indent=1, default=float))
     sitebuild.build(config.DB_PATH)
 

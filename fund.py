@@ -53,6 +53,8 @@ def run_fund_day(base: Ledger, prices: pd.DataFrame, date: pd.Timestamp, explain
         base.set("inception", d)
     elif base.get("opened") != d and _quarter_start(date, hist.index[-1]):
         _reset_capital(base, d)
+    if not inception and base.get("opened") != d:
+        _charge_costs(base, d, date, hist)
     if desk_phase and not inception and base.get("opened") != d:
         import desk                                   # simulated shocks and new investor money
         booked = desk.book_pending(base, d, desk_phase)
@@ -82,6 +84,44 @@ def run_fund_day(base: Ledger, prices: pd.DataFrame, date: pd.Timestamp, explain
     base.commit()
     return {"date": d, "nav": nav, "trades": trades, "stage": stage,
             "rebalance": inception or date.month != hist.index[-1].month}
+
+
+def _perf_index(base: Ledger, before: str) -> float:
+    """Growth of 1 since inception (subscriptions taken out), at the last close before `before`."""
+    from report import load_series
+    s = load_series(base.db)
+    s = s[s.index < pd.Timestamp(before)]
+    return float(s["nav"].iloc[-1] / config.START_CAPITAL) if len(s) else 1.0
+
+
+def _split(base: Ledger, d: str, kind: str, amount: float) -> None:
+    if abs(amount) < 0.005:
+        return
+    for k, w in config.SLEEVES.items():
+        led = base.sleeve(k)
+        led.cash = led.cash - amount * w
+        led.add_fee(d, kind, amount * w)
+
+
+def _charge_costs(base: Ledger, d: str, date: pd.Timestamp, hist: pd.DataFrame) -> None:
+    """Operating expenses on all assets; management fees daily and performance fees each January on outside money."""
+    import json
+    r = base.db.execute("SELECT nav FROM nav WHERE date < ? ORDER BY date DESC LIMIT 1", (d,)).fetchone()
+    if not r:
+        return
+    _split(base, d, "expenses", r[0] * config.OPEX_RATE / 252)
+    invs = json.loads(base.get("investors", "[]"))
+    if not invs:
+        return
+    idx = _perf_index(base, d)
+    _split(base, d, "mgmt_fee", sum(i["amount"] * idx / i["idx0"] * i["mgmt"] / 252 for i in invs))
+    if date.year != hist.index[-1].year:                      # first trading day of a new year
+        fee = 0.0
+        for i in invs:
+            fee += i["perf"] * max(0.0, i["amount"] * (idx - i["hwm"]) / i["idx0"])
+            i["hwm"] = max(i["hwm"], idx)
+        _split(base, d, "perf_fee", fee)
+        base.set("investors", json.dumps(invs))
 
 
 def _record_sixty_forty(base: Ledger, d, today, yday, inception):

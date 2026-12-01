@@ -214,6 +214,7 @@ def _due(freq):
 
 
 class _ETFSleeve:
+    fx_hedged = True                     # US-listed ETFs are hedged back into Canadian dollars
     min_cash = False                     # these sleeves may borrow up to their gross limit
     cost_bps = property(lambda self: config.ETF_COST_BPS)
 

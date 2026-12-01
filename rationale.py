@@ -123,6 +123,8 @@ def _template(f: dict) -> str:
     if rule in ("deal_exit", "deal_break_stop"):
         what = f"exiting {f.get('deal')}" if f.get("deal") else "exiting the position"
         return f"{head}, {what}: {f.get('reason')}."
+    if rule == "short_recall":
+        return f"{head}, closing the short because {f.get('reason')}. It can be shorted again at a later rebalance."
     if rule == "gross_trim":
         return (f"{head}. Price moves took the book's long plus short positions to {f.get('gross_before', 0):.2f}x its "
                 f"capital, above 110% of the {f.get('gross_limit', 0):g}x limit, so every position was scaled back "

@@ -74,6 +74,7 @@ def _deal_of(ticker: str) -> dict | None:
 
 class MergerArb:
     key = "merger_arb"
+    fx_hedged = True
     min_cash = True
 
     @staticmethod
@@ -102,7 +103,8 @@ class MergerArb:
         w = min(config.DEAL_MAX_WEIGHT, (0.98 / len(live)) if live else 0.0)
         orders, target_sh = [], {}
         for d, spread in live:
-            t, px = d["target"], float(fill[t])
+            t = d["target"]
+            px = float(fill[t])
             facts = {"deal": f"{d['acquirer_name'] or d['acquirer']} acquiring {d['target_name'] or t}",
                      "deal_type": d["kind"], "cash_per_share": d["cash"], "stock_ratio": d["ratio"],
                      "gross_spread": round(spread, 4), "announced": d["announced"],
