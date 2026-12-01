@@ -104,6 +104,13 @@ def comparison(path: str = os.path.join("research", "rule_comparison.md")) -> li
     return rows
 
 
+def _curve(path: str = os.path.join("research", "backtest_curve.json")):
+    if not os.path.exists(path):
+        return None
+    c = json.load(open(path))
+    return None if c.get("demo") else c
+
+
 def build(today: dt.date | None = None) -> None:
     today = today or dt.date.today()
     os.makedirs(DOCS, exist_ok=True)
@@ -127,6 +134,7 @@ def build(today: dt.date | None = None) -> None:
         "milestones": milestones,
         "library": [{"name": a, "kind": b, "cadence": c, "link": d} for a, b, c, d in LIBRARY],
         "automations": [{"name": a, "schedule": b, "does": c} for a, b, c in AUTOMATIONS],
+        "backtest_curve": _curve(),
         "built": today.isoformat(),
     }
     with open(os.path.join(DOCS, "hq.json"), "w") as fh:

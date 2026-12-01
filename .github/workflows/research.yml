@@ -13,6 +13,8 @@ on:
       - "universe.py"
       - "universe_history.csv"
       - "run.py"
+      - "site/hq.html"
+      - "hqbuild.py"
       - "data.py"
       - ".github/workflows/research.yml"
   workflow_dispatch: {}
@@ -36,12 +38,14 @@ jobs:
       - name: Tests
         run: python -m pytest -q
       - name: Rule comparison on real prices (2021 to today)
-        run: python run.py compare --start 2021-01-04 --out research/rule_comparison.md
+        run: python run.py compare --start 2021-01-04 --out research/rule_comparison.md --nav-out research/backtest_curve.json
+      - name: Rebuild the website with the new research
+        run: python run.py site
       - name: Commit results
         run: |
           git config user.name "fund-bot"
           git config user.email "fund-bot@users.noreply.github.com"
-          git add research/ data/
+          git add research/ data/ docs/
           git diff --cached --quiet || git commit -m "Research: rule comparison on real prices $(date -u +%F)"
           git pull --rebase
           git push

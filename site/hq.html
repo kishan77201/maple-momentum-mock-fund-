@@ -92,6 +92,19 @@ details.report .body h1{font-size:1.5rem} details.report .body h2{font-size:1.2r
 .trade{background:var(--paper);border-radius:8px;border:1px solid var(--line);padding:16px 18px}
 .trade .s{font:800 1.4rem var(--display);color:var(--spruce)} .trade .s.neg{color:var(--bad)}
 .trade p{margin:6px 0 0;color:#2C3A44}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:14px;background:var(--paper)}
+.seg button{font:600 .9rem var(--display);border:0;background:transparent;color:var(--ink);padding:8px 14px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--spruce);color:#fff}
+.seg button:disabled{color:#A9B4B8;cursor:not-allowed}
+.chartbox{position:relative;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:14px 12px 8px;min-height:300px}
+.chartbox svg{display:block;width:100%;height:280px;touch-action:pan-y}
+.chartbox .grid line{stroke:#E3E9E6}
+.chartbox .ax{fill:var(--slate);font:12px var(--display)}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:#fff;border-radius:6px;padding:8px 10px;font:500 .82rem/1.45 var(--display);white-space:nowrap;box-shadow:0 8px 20px -10px rgba(0,0,0,.5)}
+.tip i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font:500 .88rem var(--display);color:var(--slate);margin:10px 2px 0}
+.legend i{display:inline-block;width:18px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.chartnote{color:var(--slate);font-size:.9rem;margin:10px 0 0}
 footer{padding:28px 0 48px;color:var(--slate);font-size:.9rem;border-top:1px solid var(--line)}
 @media (max-width:760px){.grid2{grid-template-columns:1fr}.tl li{grid-template-columns:96px 1fr}.bar .val{min-width:120px}}
 </style>
@@ -135,6 +148,18 @@ footer{padding:28px 0 48px;color:var(--slate);font-size:.9rem;border-top:1px sol
       <p class="sub" id="status-sub"></p>
       <div class="figs" id="figs"></div>
       <div id="latest"></div>
+    </section>
+
+    <section aria-labelledby="h-chart">
+      <h2 id="h-chart">Fund progress</h2>
+      <p class="sub">Growth of 100 since the start, after trading costs and borrow fees, against XIU (the TSX 60).</p>
+      <div class="seg" role="group" aria-label="Which results to show">
+        <button type="button" id="mode-real" aria-pressed="false">Real results</button>
+        <button type="button" id="mode-sim" aria-pressed="false">Simulated backtest</button>
+      </div>
+      <div class="chartbox" id="chartbox"><svg id="chart" role="img" aria-label="Fund growth compared with XIU"></svg><div class="tip" id="tip" hidden></div></div>
+      <div class="legend" id="legend"></div>
+      <p class="chartnote" id="chartnote"></p>
     </section>
 
     <section class="owner-only" hidden aria-labelledby="h-todo">
@@ -285,6 +310,7 @@ function renderPublic(hq, site) {
     add(`${plainPct(f.long_target)} / ${plainPct(f.short_target)}`, 'Target long / short');
     if (f.net_max != null) add(plainPct(f.net_max), 'Net exposure limit');
   }
+  setupChart(hq, site);
   const tl = $('#milestones');
   tl.replaceChildren(...hq.milestones.map((m) => { const li = el('li', m.status); li.append(el('span', 'd', fmtDate(m.date)), el('span', '', m.label)); return li; }));
   const rows = hq.comparison.filter((r) => r.sharpe != null).sort((a, b) => b.sharpe - a.sharpe);
@@ -303,6 +329,90 @@ function renderPublic(hq, site) {
   fillTable('#rules', hq.rules, [['rule'], ['setting'], ['when', null, 'muted']]);
   fillTable('#library', hq.library, [['name'], ['kind', null, 'muted'], ['cadence', null, 'muted']]);
   fillTable('#autos', hq.automations, [['name'], ['schedule', null, 'muted'], ['does', null, 'muted']]);
+}
+
+// ---------- progress chart
+const CHART = { mode: null, data: {} };
+const LINES = {
+  real: [['fund', 'Fund', '#1E4A3D', 2.6], ['xiu', 'XIU', '#9AA8AE', 1.8], ['ew', 'Equal-weight TSX 60', '#B9852B', 1.6]],
+  sim: [['fund', 'Current rules (simulated)', '#1E4A3D', 2.6], ['xiu', 'XIU', '#9AA8AE', 1.8], ['long_only', 'Long-only design (simulated)', '#B9852B', 1.6]],
+};
+
+function setupChart(hq, site) {
+  const real = site && Array.isArray(site.series) && site.series.length >= 2 ? (() => {
+    const s = site.series, x0 = s[0].xiu, e0 = (s.find((p) => p.ew != null) || {}).ew;
+    return s.map((p) => ({ date: p.date, fund: p.nav / hq.fund.capital * 100, xiu: p.xiu / x0 * 100, ew: p.ew != null && e0 ? p.ew / e0 * 100 : null }));
+  })() : null;
+  const sim = hq.backtest_curve && hq.backtest_curve.series && hq.backtest_curve.series.length >= 2 ? hq.backtest_curve.series : null;
+  CHART.data = { real, sim, phase: site && site.phase };
+  $('#mode-real').disabled = !real;
+  $('#mode-sim').disabled = !sim;
+  $('#mode-real').onclick = () => setMode('real');
+  $('#mode-sim').onclick = () => setMode('sim');
+  setMode(real ? 'real' : (sim ? 'sim' : null));
+  let t; window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(drawChart, 120); });
+}
+
+function setMode(m) {
+  CHART.mode = m;
+  $('#mode-real').setAttribute('aria-pressed', String(m === 'real'));
+  $('#mode-sim').setAttribute('aria-pressed', String(m === 'sim'));
+  const d = CHART.data;
+  $('#chartnote').textContent = m === 'real'
+    ? (d.phase === 'beta' ? 'Beta results: a December 2026 shakedown run on real prices. The official record starts fresh on January 4, 2027.' : 'Real paper-trading results since the official start, filled at real closing prices.')
+    : m === 'sim'
+      ? 'Simulated backtest on real prices since January 2021: not real results. It mostly uses today\'s TSX 60 list, which flatters longs and penalizes shorts.' + (d.real ? '' : ' Real results replace this view once the beta has traded for a few days.')
+      : 'The chart appears once the beta has traded for a few days.';
+  drawChart();
+}
+
+function drawChart() {
+  const svg = $('#chart'), tip = $('#tip'), m = CHART.mode;
+  svg.replaceChildren(); tip.hidden = true;
+  const pts = m ? CHART.data[m] : null;
+  if (!pts) { $('#legend').replaceChildren(); return; }
+  const lines = LINES[m].filter(([k]) => pts.some((p) => p[k] != null));
+  $('#legend').replaceChildren(...lines.map(([, label, color]) => { const s = el('span'); const i = el('i'); i.style.background = color; s.append(i, label); return s; }));
+  const W = svg.clientWidth || 600, H = 280, L = 44, R = 12, T = 10, B = 28;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const vals = pts.flatMap((p) => lines.map(([k]) => p[k]).filter((v) => v != null));
+  let lo = Math.min(...vals), hi = Math.max(...vals); const pad = (hi - lo) * 0.08 || 1; lo -= pad; hi += pad;
+  const X = (i) => L + i * (W - L - R) / (pts.length - 1), Y = (v) => T + (hi - v) * (H - T - B) / (hi - lo);
+  const NS = 'http://www.w3.org/2000/svg', mk = (t, a) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
+  const g = mk('g', { class: 'grid' }); svg.append(g);
+  const step = (hi - lo) > 40 ? 20 : (hi - lo) > 16 ? 5 : (hi - lo) > 6 ? 2 : 1;
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
+    g.append(mk('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v) }));
+    const t = mk('text', { x: L - 6, y: Y(v) + 4, 'text-anchor': 'end', class: 'ax' }); t.textContent = v; svg.append(t);
+  }
+  [0, Math.floor((pts.length - 1) / 2), pts.length - 1].forEach((i, j) => {
+    const t = mk('text', { x: X(i), y: H - 8, 'text-anchor': j === 0 ? 'start' : j === 2 ? 'end' : 'middle', class: 'ax' });
+    t.textContent = fmtDate(pts[i].date); svg.append(t);
+  });
+  lines.slice().reverse().forEach(([k, , color, w]) => {
+    const d = pts.map((p, i) => p[k] == null ? null : `${X(i).toFixed(1)},${Y(p[k]).toFixed(1)}`).filter(Boolean).join(' ');
+    svg.append(mk('polyline', { points: d, fill: 'none', stroke: color, 'stroke-width': w, 'stroke-linejoin': 'round' }));
+  });
+  const guide = mk('line', { y1: T, y2: H - B, stroke: '#15202E', 'stroke-width': 1, 'stroke-dasharray': '3 3', visibility: 'hidden' });
+  svg.append(guide);
+  const dots = lines.map(([, , color]) => { const c = mk('circle', { r: 4, fill: color, stroke: '#fff', 'stroke-width': 1.5, visibility: 'hidden' }); svg.append(c); return c; });
+  const show = (ev) => {
+    const r = svg.getBoundingClientRect();
+    const x = (ev.touches ? ev.touches[0].clientX : ev.clientX) - r.left;
+    const i = Math.max(0, Math.min(pts.length - 1, Math.round((x - L) / (W - L - R) * (pts.length - 1))));
+    const p = pts[i];
+    guide.setAttribute('x1', X(i)); guide.setAttribute('x2', X(i)); guide.setAttribute('visibility', 'visible');
+    lines.forEach(([k], j) => { if (p[k] == null) { dots[j].setAttribute('visibility', 'hidden'); return; } dots[j].setAttribute('cx', X(i)); dots[j].setAttribute('cy', Y(p[k])); dots[j].setAttribute('visibility', 'visible'); });
+    tip.replaceChildren(el('div', '', fmtDate(p.date)), ...lines.filter(([k]) => p[k] != null).map(([k, label, color]) => {
+      const row = el('div'); const i2 = el('i'); i2.style.background = color; row.append(i2, `${label}: ${pct(p[k] / 100 - 1)}`); return row; }));
+    tip.hidden = false;
+    const box = $('#chartbox').getBoundingClientRect(), tw = tip.offsetWidth;
+    let left = X(i) + 12 + 12; if (left + tw > box.width - 8) left = X(i) + 12 - tw - 12;
+    tip.style.left = Math.max(8, left) + 'px'; tip.style.top = '18px';
+  };
+  const hide = () => { tip.hidden = true; guide.setAttribute('visibility', 'hidden'); dots.forEach((d) => d.setAttribute('visibility', 'hidden')); };
+  svg.onpointermove = show; svg.onpointerdown = show; svg.onpointerleave = hide;
+  svg.setAttribute('aria-label', `${m === 'real' ? 'Fund' : 'Simulated fund'} growth compared with XIU, ${fmtDate(pts[0].date)} to ${fmtDate(pts[pts.length - 1].date)}`);
 }
 
 function fillTable(sel, rows, cols) {

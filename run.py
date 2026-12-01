@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 
 import numpy as np
@@ -145,7 +146,7 @@ def cmd_compare(args):
     load_from = (pd.Timestamp(args.start) - pd.Timedelta(days=500)).strftime("%Y-%m-%d")
     prices = _prices(args, load_from, args.end)
     explain = make_explainer(False)            # templates only: fast and free
-    rows = {}
+    rows, curves = {}, {}
     for name, overrides in VARIANTS:
         saved = {k: getattr(config, k) for k in overrides}
         for k, v in overrides.items():
@@ -153,12 +154,16 @@ def cmd_compare(args):
         try:
             ledger = run_backtest(prices, args.start, args.end, "compare_tmp.db", explain)
             rows[name] = summarize(ledger)
+            if args.nav_out and (name == VARIANTS[0][0] or overrides.get("STRATEGY") == "long_only"):
+                curves[name] = pd.read_sql("SELECT date, nav, benchmark FROM nav ORDER BY date", ledger.db)
             ledger.db.close()
         finally:
             for k, v in saved.items():
                 setattr(config, k, v)
         print(f"  done: {name}")
     os.remove("compare_tmp.db")
+    if args.nav_out and curves:
+        _write_curves(curves, args.nav_out, args.start, args.demo)
     df = pd.DataFrame(rows).T
     pct = ["Ann. return", "XIU ann. return", "Excess / yr", "Volatility", "Max drawdown", "Turnover / yr",
            "Avg gross", "Avg net"]
@@ -190,6 +195,31 @@ def cmd_compare(args):
     print(f"\nSaved to {path}. Log your decision in the mandate's rule-change table.")
 
 
+def _write_curves(curves, path, start, demo):
+    """Weekly growth-of-100 series for the current rules, the long-only design and XIU (for the HQ chart)."""
+    live = curves.get(VARIANTS[0][0])
+    lo = next((v for k, v in curves.items() if k != VARIANTS[0][0]), None)
+    df = live.set_index("date")
+    weekly = pd.to_datetime(df.index).to_series().groupby(pd.to_datetime(df.index).to_period("W")).max()
+    keep = set(weekly.dt.strftime("%Y-%m-%d"))
+    pts = []
+    for d, r in df.iterrows():
+        if d not in keep:
+            continue
+        p = {"date": d, "fund": round(r["nav"] / config.START_CAPITAL * 100, 2),
+             "xiu": round(r["benchmark"] / df["benchmark"].iloc[0] * 100, 2)}
+        if lo is not None:
+            l = lo.set_index("date")
+            if d in l.index:
+                p["long_only"] = round(l.loc[d, "nav"] / config.START_CAPITAL * 100, 2)
+        pts.append(p)
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    with open(path, "w") as fh:
+        json.dump({"label": "Simulated backtest on real prices (not real results)", "start": start,
+                   "demo": bool(demo), "series": pts}, fh)
+    print(f"Saved {len(pts)} weekly points to {path}")
+
+
 def cmd_letter(args):
     path = write_letter(Ledger(args.db), args.month)
     print(path or f"No NAV data for {args.month}.")
@@ -214,6 +244,7 @@ def main():
             p.add_argument("--end")
         if name == "compare":
             p.add_argument("--out", default="reports/rule_comparison.md")
+            p.add_argument("--nav-out", help="also save weekly growth curves (JSON) for the HQ chart")
         if name == "letter":
             p.add_argument("--month", required=True, help="YYYY-MM")
     args = ap.parse_args()
