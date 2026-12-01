@@ -5,3 +5,4 @@ anthropic>=0.40
 markdown>=3.5
 pytest>=8.0
 ib_async>=1.0   # Interactive Brokers API (only used when the paper account is connected)
+openpyxl>=3.1      # month-end financial statements in Excel
