@@ -144,7 +144,7 @@ def build(today: dt.date | None = None) -> None:
     # installable on a phone: web app manifest + icons
     with open(os.path.join(DOCS, "manifest.webmanifest"), "w") as fh:
         json.dump({"name": "Maple Momentum HQ", "short_name": "Maple HQ", "start_url": "hq.html", "scope": "./",
-                   "display": "standalone", "background_color": "#EDF1EF", "theme_color": "#1E4A3D",
+                   "display": "standalone", "background_color": "#0E2620", "theme_color": "#0E2620",
                    "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
                              {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"}]}, fh)
     for size in (180, 192, 512):
@@ -152,22 +152,25 @@ def build(today: dt.date | None = None) -> None:
 
 
 def _icon(path: str, size: int) -> None:
-    """Spruce square with the site's rising-line mark, drawn with Pillow if available."""
+    """Night-green square with the gold-ruled 'M' seal, drawn with Pillow if available."""
     if os.path.exists(path):
         return
     try:
-        from PIL import Image, ImageDraw
+        from PIL import Image, ImageDraw, ImageFont
     except ImportError:
         return
-    s = size / 32
-    img = Image.new("RGB", (size, size), "#1E4A3D")
+    img = Image.new("RGB", (size, size), "#0E2620")
     d = ImageDraw.Draw(img)
-    pts = [(5 * s, 23 * s), (12 * s, 15 * s), (18 * s, 19 * s), (26 * s, 9 * s)]
-    d.line(pts, fill="#FFFFFF", width=max(2, int(2.6 * s)), joint="curve")
-    r = 2.6 * s
-    d.ellipse([26 * s - r, 9 * s - r, 26 * s + r, 9 * s + r], fill="#B9852B")
+    m = round(size * 0.2)
+    d.rectangle([m, m, size - m, size - m], outline="#B08D3C", width=max(2, size // 64))
+    font = None
+    for f in ("/usr/share/fonts/truetype/google-fonts/Lora-Variable.ttf",
+              "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf"):
+        if os.path.exists(f):
+            font = ImageFont.truetype(f, round(size * 0.42))
+            break
+    d.text((size / 2, size / 2 + size * 0.02), "M", fill="#FFFFFF", font=font or ImageFont.load_default(), anchor="mm")
     img.save(path)
-
 
 if __name__ == "__main__":
     build()

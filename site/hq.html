@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#1E4A3D">
-<title>Maple Momentum HQ</title>
+<meta name="theme-color" content="#0E2620">
+<title>Maple Momentum: Investor HQ</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
@@ -13,140 +13,188 @@
 <meta name="apple-mobile-web-app-title" content="Maple HQ">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Display&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{--spruce:#1E4A3D;--ink:#15202E;--frost:#EDF1EF;--paper:#fff;--sap:#B9852B;--slate:#5A6A70;--line:#D6DEDA;--soft:#DCE7E2;--bad:#8A3B2E;
-  --display:"Bricolage Grotesque",system-ui,sans-serif;--body:"Source Serif 4",Georgia,serif}
+:root{--night:#0E2620;--spruce:#1E4A3D;--ink:#14201C;--muted:#5D6964;--rule:#DADFDB;--page:#F6F7F4;--white:#fff;
+  --sap:#B08D3C;--oxblood:#8A3429;--mist:#9AA6A1;--soft:#E9ECE8;
+  --serif:"Libre Caslon Display","Times New Roman",serif;--sans:"IBM Plex Sans",system-ui,sans-serif}
 *{box-sizing:border-box}
 [hidden]{display:none !important}
-body{margin:0;background:var(--frost);color:var(--ink);font:400 1.02rem/1.6 var(--body);-webkit-font-smoothing:antialiased}
-a{color:var(--spruce);text-underline-offset:.18em}
-a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--sap);outline-offset:3px;border-radius:4px}
-.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
-h1,h2,h3,.disp{font-family:var(--display);letter-spacing:-.02em}
+body{margin:0;background:var(--page);color:var(--ink);font:400 .98rem/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:var(--spruce);text-underline-offset:.2em;text-decoration-thickness:1px}
+a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--sap);outline-offset:3px}
+.wrap{max-width:1160px;margin:0 auto;padding:0 36px}
+.seal{width:36px;height:36px;border:1px solid var(--sap);display:grid;place-items:center;font:400 1.35rem/1 var(--serif);color:#fff;padding-top:3px;flex:none}
+.word{font:600 .8rem/1.25 var(--sans);letter-spacing:.22em;text-transform:uppercase;color:#fff}
+.word small{display:block;font-weight:400;letter-spacing:.04em;text-transform:none;color:rgba(233,238,235,.62);font-size:.78rem;margin-top:2px}
+.mark{display:flex;align-items:center;gap:13px;text-decoration:none}
 
-/* lock screen */
-.lock{min-height:100vh;display:grid;place-items:center;padding:24px}
-.lock form{background:var(--paper);border-radius:10px;padding:32px 28px;max-width:400px;width:100%;box-shadow:0 24px 48px -28px rgba(21,32,46,.45)}
-.mark{display:flex;align-items:center;gap:10px;font:800 1.1rem var(--display);margin-bottom:18px}
-.mark svg{width:28px;height:28px}
-.lock h1{font-size:1.7rem;line-height:1.15;margin:0 0 8px}
-.lock p{color:var(--slate);margin:0 0 20px;font-size:.98rem}
-.lock label{display:block;font:600 .9rem var(--display);margin-bottom:6px}
-.lock input[type=password]{width:100%;font:1.05rem var(--display);padding:12px 14px;border:1.5px solid var(--line);border-radius:8px;background:var(--frost)}
-.remember{display:flex;gap:8px;align-items:center;font:500 .9rem var(--display);color:var(--slate);margin:12px 0 18px}
-.btn{font:600 1rem var(--display);padding:12px 20px;border-radius:8px;border:2px solid var(--spruce);background:var(--spruce);color:#fff;cursor:pointer;width:100%}
-.btn.ghost{background:transparent;color:var(--spruce);width:auto;padding:8px 14px;font-size:.9rem}
-.err{color:var(--bad);font:500 .9rem var(--display);min-height:1.4em;margin:10px 0 0}
+/* investor login: split screen */
+.lock{min-height:100vh;display:grid;grid-template-columns:1.1fr .9fr}
+.lock .brandside{background:var(--night);color:#E9EEEB;padding:48px 56px;display:flex;flex-direction:column;justify-content:space-between}
+.lock .brandside h1{font:400 clamp(2.2rem,4vw,3.4rem)/1.08 var(--serif);color:#fff;margin:0 0 20px;max-width:13ch}
+.lock .brandside p{color:rgba(233,238,235,.75);max-width:30em;margin:0}
+.lock .brandside .fine{font-size:.82rem;color:rgba(233,238,235,.5)}
+.lock .formside{display:grid;place-items:center;padding:40px 32px;background:var(--page)}
+.lock form{width:100%;max-width:360px}
+.lock form h2{font:400 1.9rem/1.15 var(--serif);margin:0 0 8px}
+.lock form p.help{color:var(--muted);margin:0 0 28px;font-size:.94rem}
+.lock label{display:block;font:500 .84rem var(--sans);margin-bottom:6px;color:var(--ink)}
+.lock input[type=password]{width:100%;font:1rem var(--sans);padding:13px 14px;border:1px solid #C5CCC7;border-radius:0;background:#fff}
+.lock input[type=password]:focus{border-color:var(--spruce);outline:none;box-shadow:0 0 0 3px rgba(30,74,61,.15)}
+.remember{display:flex;gap:9px;align-items:center;font:400 .88rem var(--sans);color:var(--muted);margin:14px 0 22px}
+.remember input{accent-color:var(--spruce)}
+.btn{font:500 .98rem var(--sans);padding:13px 20px;border:1px solid var(--spruce);background:var(--spruce);color:#fff;cursor:pointer;width:100%}
+.btn:hover{background:#173A30}
+.err{color:var(--oxblood);font:500 .88rem var(--sans);min-height:1.4em;margin:12px 0 0}
+.lock .back{display:inline-block;margin-top:26px;font-size:.88rem}
 
-/* app */
-header.top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:20px 0;flex-wrap:wrap}
-.who{font:500 .9rem var(--display);color:var(--slate)}
-.hero{padding:8px 0 28px}
-.hero h1{font-size:clamp(2rem,4.6vw,3rem);line-height:1.05;margin:0 0 10px;max-width:22ch}
-.hero p{color:#2C3A44;max-width:60ch;margin:0 0 16px}
-.links{display:flex;flex-wrap:wrap;gap:10px}
-.links a{font:600 .92rem var(--display);text-decoration:none;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:8px 14px}
-.links a:hover{border-color:var(--spruce)}
-.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:8px 0 8px}
-.fig{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
-.fig .v{font:800 1.55rem/1.1 var(--display);letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
-.fig .k{font:500 .85rem var(--display);color:var(--slate);margin-top:4px}
-section{padding:28px 0;border-top:1px solid var(--line)}
-section h2{font-size:1.5rem;margin:0 0 6px}
-.sub{color:var(--slate);font-size:.95rem;margin:0 0 18px;max-width:70ch}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:32px}
-.panel{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:18px}
-table{width:100%;border-collapse:collapse;font:400 .92rem/1.45 var(--display)}
-th,td{text-align:left;padding:9px 10px 9px 0;border-bottom:1px solid var(--line);vertical-align:top}
-th{color:var(--slate);font-weight:500}
+/* app header */
+.band{background:var(--night);color:#E9EEEB}
+header.top{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:20px 0;flex-wrap:wrap}
+.toplinks{display:flex;align-items:center;gap:26px;font:500 .9rem var(--sans);flex-wrap:wrap}
+.toplinks a{color:rgba(233,238,235,.8);text-decoration:none}
+.toplinks a:hover{color:#fff}
+.who{color:#D9C38F;font-size:.84rem}
+.lockbtn{font:500 .86rem var(--sans);background:transparent;color:#fff;border:1px solid rgba(176,141,60,.7);padding:7px 14px;cursor:pointer}
+.lockbtn:hover{background:rgba(176,141,60,.14)}
+.hero{padding:46px 0 0;border-top:1px solid rgba(255,255,255,.12)}
+.hero .eyeline{font:500 .86rem var(--sans);color:#D9C38F;margin:0 0 12px}
+.hero h1{font:400 clamp(2.1rem,4.4vw,3.4rem)/1.08 var(--serif);margin:0 0 14px;color:#fff;max-width:22ch}
+.hero p{color:rgba(233,238,235,.78);max-width:62ch;margin:0}
+.figs{display:grid;grid-template-columns:repeat(5,1fr);margin-top:40px;border-top:1px solid rgba(255,255,255,.12)}
+.fig{padding:22px 20px 28px 0}
+.fig+.fig{padding-left:20px;border-left:1px solid rgba(255,255,255,.12)}
+.fig .k{font:500 .78rem var(--sans);color:rgba(233,238,235,.6)}
+.fig .v{font:400 1.75rem/1.15 var(--serif);color:#fff;margin-top:6px;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* sections */
+main{padding-bottom:24px}
+section{padding:56px 0;border-top:1px solid var(--rule)}
+main>section:first-child{border-top:0}
+section h2{font:400 1.85rem/1.15 var(--serif);margin:0 0 8px}
+.sub{color:var(--muted);font-size:.94rem;margin:0 0 26px;max-width:72ch}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 64px;border-top:1px solid var(--rule)}
+.grid2>section{border-top:0}
+table{width:100%;border-collapse:collapse;font:400 .9rem/1.5 var(--sans);border-top:1px solid var(--ink)}
+th,td{text-align:left;padding:11px 14px 11px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+th{color:var(--muted);font-weight:500;font-size:.8rem}
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.cur td{font-weight:600}
 .scroll{overflow-x:auto}
-.muted{color:var(--slate)}
-.tl{list-style:none;margin:0;padding:0}
-.tl li{display:grid;grid-template-columns:120px 1fr;gap:12px;padding:8px 0 8px 16px;border-left:2px solid var(--line);position:relative;font-family:var(--display);font-size:.95rem}
-.tl li::before{content:"";position:absolute;left:-7px;top:13px;width:12px;height:12px;border-radius:50%;background:var(--paper);border:2px solid var(--slate)}
-.tl li.Done{color:var(--slate)} .tl li.Done::before{background:var(--slate)}
-.tl li.Next{font-weight:600} .tl li.Next::before{background:var(--sap);border-color:var(--sap)}
-.tl .d{color:var(--slate);font-variant-numeric:tabular-nums;font-weight:400}
-.bars{display:flex;flex-direction:column;gap:12px}
-.bar .lab{font:500 .9rem var(--display);margin-bottom:4px}
-.bar.cur .lab{font-weight:700}
-.bar .row{display:flex;align-items:center;gap:10px}
-.bar .track{flex:1;background:var(--soft);border-radius:4px;height:14px;overflow:hidden}
-.bar .fill{height:100%;background:#9AA8AE;border-radius:4px}
+.muted{color:var(--muted)}
+.tl{list-style:none;margin:0;padding:0;border-top:1px solid var(--ink)}
+.tl li{display:grid;grid-template-columns:136px 1fr 18px;gap:14px;padding:11px 0;border-bottom:1px solid var(--rule);font-size:.92rem;align-items:baseline}
+.tl li::after{content:"";width:8px;height:8px;border:1px solid var(--mist);justify-self:end}
+.tl li.Done{color:var(--muted)} .tl li.Done::after{background:var(--mist)}
+.tl li.Next{font-weight:600} .tl li.Next::after{background:var(--sap);border-color:var(--sap)}
+.tl .d{color:var(--muted);font-variant-numeric:tabular-nums;font-weight:400}
+.bars{display:flex;flex-direction:column;gap:14px;border-top:1px solid var(--ink);padding-top:18px}
+.bar .lab{font:500 .88rem var(--sans);margin-bottom:5px}
+.bar.cur .lab{font-weight:600}
+.bar .row{display:flex;align-items:center;gap:14px}
+.bar .track{flex:1;background:var(--soft);height:10px}
+.bar .fill{height:100%;background:var(--mist)}
 .bar.cur .fill{background:var(--spruce)} .bar.lo .fill{background:var(--sap)}
-.bar .val{font:500 .85rem var(--display);font-variant-numeric:tabular-nums;white-space:nowrap;min-width:150px;color:var(--slate)}
-.owner-only[hidden]{display:none}
-.tasks{list-style:none;margin:0;padding:0}
-.tasks li{display:grid;grid-template-columns:auto 1fr auto;gap:2px 12px;padding:10px 0;border-bottom:1px solid var(--line);font-family:var(--display)}
-.tasks li .why{grid-column:2/4;color:var(--slate);font:400 .9rem var(--body)}
-.tasks li .due{color:var(--slate);font-size:.85rem;white-space:nowrap}
-.tasks li.done .t{text-decoration:line-through;color:var(--slate)}
-.tasks input{width:18px;height:18px;margin-top:3px;accent-color:var(--spruce)}
-details.report{background:var(--paper);border:1px solid var(--line);border-radius:8px;margin-bottom:12px}
-details.report summary{cursor:pointer;padding:14px 18px;font:600 1.05rem var(--display)}
-details.report .body{padding:0 18px 18px;max-width:78ch}
-details.report .body table{font-size:.85rem}
-details.report .body h1{font-size:1.5rem} details.report .body h2{font-size:1.2rem;margin-top:1.6em}
-.trade{background:var(--paper);border-radius:8px;border:1px solid var(--line);padding:16px 18px}
-.trade .s{font:800 1.4rem var(--display);color:var(--spruce)} .trade .s.neg{color:var(--bad)}
-.trade p{margin:6px 0 0;color:#2C3A44}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:14px;background:var(--paper)}
-.seg button{font:600 .9rem var(--display);border:0;background:transparent;color:var(--ink);padding:8px 14px;cursor:pointer}
-.seg button[aria-pressed="true"]{background:var(--spruce);color:#fff}
-.seg button:disabled{color:#A9B4B8;cursor:not-allowed}
-.chartbox{position:relative;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:14px 12px 8px;min-height:300px}
+.bar .val{font:500 .84rem var(--sans);font-variant-numeric:tabular-nums;white-space:nowrap;min-width:160px;color:var(--muted)}
+.tasks{list-style:none;margin:0;padding:0;border-top:1px solid var(--ink)}
+.tasks li{display:grid;grid-template-columns:auto 1fr auto;gap:2px 14px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.tasks li .t{font-weight:500}
+.tasks li .why{grid-column:2/4;color:var(--muted);font-size:.88rem;margin:0}
+.tasks li .due{color:var(--muted);font-size:.84rem;white-space:nowrap}
+.tasks li.done .t{text-decoration:line-through;color:var(--muted)}
+.tasks input{width:17px;height:17px;margin-top:3px;accent-color:var(--spruce)}
+details.report{border-bottom:1px solid var(--rule)}
+details.report:first-child{border-top:1px solid var(--ink)}
+details.report summary{cursor:pointer;padding:16px 0;font:400 1.25rem var(--serif)}
+details.report .body{padding:0 0 22px;max-width:78ch}
+details.report .body table{font-size:.84rem}
+details.report .body h1{font:400 1.6rem var(--serif)} details.report .body h2{font:400 1.25rem var(--serif);margin-top:1.6em}
+.trade{margin-top:30px;background:var(--white);border-top:3px solid var(--sap);padding:22px 26px;box-shadow:0 20px 40px -30px rgba(14,38,32,.5)}
+.trade .muted{font-size:.82rem}
+.trade .s{font:400 1.6rem/1.2 var(--serif);color:var(--spruce);margin-top:8px} .trade .s.neg{color:var(--oxblood)}
+.trade p{margin:8px 0 0;color:#2B3733;max-width:80ch}
+.seg{display:inline-flex;border:1px solid var(--ink);margin-bottom:18px}
+.seg button{font:500 .86rem var(--sans);border:0;background:transparent;color:var(--ink);padding:8px 16px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--ink)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.seg button:disabled{color:#A9B2AE;cursor:not-allowed}
+.chartbox{position:relative;background:var(--white);border:1px solid var(--rule);padding:18px 14px 10px;min-height:300px}
 .chartbox svg{display:block;width:100%;height:280px;touch-action:pan-y}
-.chartbox .grid line{stroke:#E3E9E6}
-.chartbox .ax{fill:var(--slate);font:12px var(--display)}
-.tip{position:absolute;pointer-events:none;background:var(--ink);color:#fff;border-radius:6px;padding:8px 10px;font:500 .82rem/1.45 var(--display);white-space:nowrap;box-shadow:0 8px 20px -10px rgba(0,0,0,.5)}
-.tip i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
-.legend{display:flex;flex-wrap:wrap;gap:16px;font:500 .88rem var(--display);color:var(--slate);margin:10px 2px 0}
-.legend i{display:inline-block;width:18px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
-.chartnote{color:var(--slate);font-size:.9rem;margin:10px 0 0}
-footer{padding:28px 0 48px;color:var(--slate);font-size:.9rem;border-top:1px solid var(--line)}
-@media (max-width:760px){.grid2{grid-template-columns:1fr}.tl li{grid-template-columns:96px 1fr}.bar .val{min-width:120px}}
+.chartbox .grid line{stroke:#E6E9E5}
+.chartbox .ax{fill:var(--muted);font:12px var(--sans)}
+.tip{position:absolute;pointer-events:none;background:var(--night);color:#fff;padding:9px 12px;font:500 .8rem/1.5 var(--sans);white-space:nowrap;border-top:2px solid var(--sap)}
+.tip i{display:inline-block;width:10px;height:2px;margin-right:7px;vertical-align:middle}
+.legend{display:flex;flex-wrap:wrap;gap:20px;font:500 .85rem var(--sans);color:var(--muted);margin:12px 2px 0}
+.legend i{display:inline-block;width:20px;height:2px;margin-right:7px;vertical-align:middle}
+.chartnote{color:var(--muted);font-size:.86rem;margin:12px 0 0;max-width:80ch}
+footer{background:var(--night);color:rgba(233,238,235,.62);font-size:.84rem;padding:36px 0 44px}
+footer p{max-width:70em;margin:0}
+@media (max-width:900px){
+  .wrap{padding:0 20px}
+  .lock{grid-template-columns:1fr}.lock .brandside{padding:32px 24px;gap:40px}
+  .figs{grid-template-columns:1fr 1fr}
+  .fig,.fig+.fig{padding:16px 12px 18px 0;border-left:0;border-bottom:1px solid rgba(255,255,255,.12)}
+  .fig:nth-child(even){padding-left:16px;border-left:1px solid rgba(255,255,255,.12)}
+  .fig .v{font-size:1.4rem}
+  .grid2{grid-template-columns:1fr}
+  .tl li{grid-template-columns:104px 1fr 14px}.bar .val{min-width:120px}
+  .toplinks a.opt{display:none}
+}
 </style>
 </head>
 <body>
 
 <div class="lock" id="lock">
-  <form id="unlock" autocomplete="on">
-    <div class="mark"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 24 L12 15 L18 19 L28 7" fill="none" stroke="#1E4A3D" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="28" cy="7" r="3" fill="#B9852B"/></svg>Maple Momentum</div>
-    <h1>HQ is private</h1>
-    <p>Enter the password Kishan shared with you to see the fund's progress.</p>
-    <input type="text" name="username" value="maple-hq" autocomplete="username" hidden>
-    <label for="pw">Password</label>
-    <input type="password" id="pw" autocomplete="current-password" required>
-    <label class="remember"><input type="checkbox" id="remember"> Remember on this device</label>
-    <button class="btn" type="submit">Open HQ</button>
-    <p class="err" id="err" role="alert"></p>
-  </form>
+  <div class="brandside">
+    <a class="mark" href="index.html"><span class="seal" aria-hidden="true">M</span><span class="word">Maple Momentum<small>Long/short equity, Toronto</small></span></a>
+    <div>
+      <h1>Investor HQ</h1>
+      <p>The fund's full record in one place: performance against the TSX 60, every trade and its reason, the research behind the rules, and what comes next.</p>
+    </div>
+    <p class="fine">A paper fund built for learning. No real money is invested.</p>
+  </div>
+  <div class="formside">
+    <form id="unlock" autocomplete="on">
+      <h2>Sign in</h2>
+      <p class="help">Enter the access code Kishan shared with you.</p>
+      <input type="text" name="username" value="maple-hq" autocomplete="username" hidden>
+      <label for="pw">Access code</label>
+      <input type="password" id="pw" autocomplete="current-password" required>
+      <label class="remember"><input type="checkbox" id="remember"> Keep me signed in on this device</label>
+      <button class="btn" type="submit">Sign in</button>
+      <p class="err" id="err" role="alert"></p>
+      <a class="back" href="index.html">Return to the fund website</a>
+    </form>
+  </div>
 </div>
 
 <div id="app" hidden>
-  <div class="wrap">
-    <header class="top">
-      <div class="mark"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 24 L12 15 L18 19 L28 7" fill="none" stroke="#1E4A3D" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="28" cy="7" r="3" fill="#B9852B"/></svg>Maple Momentum HQ</div>
-      <div><span class="who" id="who"></span> <button class="btn ghost" id="lockbtn" type="button">Lock</button></div>
-    </header>
-
-    <div class="hero">
-      <h1 id="headline">Fund progress</h1>
-      <p id="lede"></p>
-      <div class="links">
-        <a href="index.html">Fund website</a>
-        <a href="dashboard.html">Live dashboard</a>
-        <a href="index.html#letters">Monthly letters</a>
-        <a href="https://github.com/kishan77201/maple-momentum-mock-fund-">Code on GitHub</a>
+  <div class="band">
+    <div class="wrap">
+      <header class="top">
+        <a class="mark" href="index.html"><span class="seal" aria-hidden="true">M</span><span class="word">Maple Momentum<small>Investor HQ</small></span></a>
+        <div class="toplinks">
+          <a href="dashboard.html">Dashboard</a>
+          <a class="opt" href="index.html#latest">Letters</a>
+          <a class="opt" href="https://github.com/kishan77201/maple-momentum-mock-fund-">Code</a>
+          <span class="who" id="who"></span>
+          <button class="lockbtn" id="lockbtn" type="button">Sign out</button>
+        </div>
+      </header>
+      <div class="hero">
+        <p class="eyeline" id="eyeline">Fund status</p>
+        <h1 id="headline">Fund progress</h1>
+        <p id="lede"></p>
+        <div class="figs" id="figs"></div>
       </div>
     </div>
+  </div>
 
-    <section aria-labelledby="h-status">
+  <main class="wrap">
+    <section aria-labelledby="h-status" id="status-sec">
       <h2 id="h-status">Where the fund stands</h2>
       <p class="sub" id="status-sub"></p>
-      <div class="figs" id="figs"></div>
       <div id="latest"></div>
     </section>
 
@@ -185,7 +233,7 @@ footer{padding:28px 0 48px;color:var(--slate);font-size:.9rem;border-top:1px sol
       <h2 id="h-ev">How the rules were chosen</h2>
       <p class="sub">Each version of the rules, simulated on real prices from January 2021. The backtest mostly uses today's TSX 60 list, which flatters longs and penalizes shorts, so the versions are compared with each other, not with the market.</p>
       <div class="bars" id="bars" role="img" aria-label="Sharpe ratio by version of the rules"></div>
-      <div class="scroll" style="margin-top:18px"><table id="cmp"><thead><tr><th>Version</th><th class="n">Return / yr</th><th class="n">Sharpe</th><th class="n">Worst drop</th><th class="n">Beta</th><th class="n">Avg net</th></tr></thead><tbody></tbody></table></div>
+      <div class="scroll" style="margin-top:28px"><table id="cmp"><thead><tr><th>Version</th><th class="n">Return / yr</th><th class="n">Sharpe</th><th class="n">Worst drop</th><th class="n">Beta</th><th class="n">Avg net</th></tr></thead><tbody></tbody></table></div>
     </section>
 
     <section aria-labelledby="h-rules">
@@ -216,11 +264,13 @@ footer{padding:28px 0 48px;color:var(--slate);font-size:.9rem;border-top:1px sol
       <p class="sub">The full reports behind the fund and the career plan.</p>
       <div id="reports"></div>
     </section>
+  </main>
 
-    <footer>
-      <p>Maple Momentum is a paper hedge fund built for learning. No real money is invested and nothing here is investment advice. Trades post shortly after the 9:30 am open and figures update after every weekday close; this page was built <span id="built"></span>.</p>
-    </footer>
-  </div>
+  <footer>
+    <div class="wrap">
+      <p>Maple Momentum is a paper hedge fund built for learning. No real money is invested and nothing here is investment advice or an offer of securities. Trades post shortly after the 9:30 am open and figures update after every weekday close. This page was built <span id="built"></span>.</p>
+    </div>
+  </footer>
 </div>
 
 <script>
@@ -269,7 +319,7 @@ async function open({ role, priv }) {
   $('#err').textContent = '';
   $('#lock').hidden = true;
   $('#app').hidden = false;
-  $('#who').textContent = role === 'owner' ? 'Signed in as owner' : 'Guest view';
+  $('#who').textContent = role === 'owner' ? 'Owner' : 'Guest access';
   document.querySelectorAll('.owner-only').forEach((s) => { s.hidden = role !== 'owner'; });
   const [hq, site] = await Promise.all(['hq.json', 'site.json'].map((f) => fetch(f, { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).catch(() => null)));
   if (hq) renderPublic(hq, site);
@@ -281,14 +331,15 @@ function renderPublic(hq, site) {
   const phase = site && site.phase ? site.phase : 'prelaunch';
   const next = hq.milestones.find((m) => m.status === 'Next');
   $('#built').textContent = fmtDate(hq.built);
+  $('#eyeline').textContent = phase === 'live' ? 'Official track record' : phase === 'beta' ? 'Beta, December 2026' : 'Pre-launch';
   $('#headline').textContent = phase === 'live' ? 'The fund is live' : phase === 'beta' ? 'The fund is in its beta month' : 'The fund is getting ready to launch';
   $('#lede').textContent = `${f.name} is a C$${Math.round(f.capital / 1000)}K paper hedge fund on the TSX 60: long the strongest stocks, short the weakest, every trade explained.` +
     (next ? ` Next: ${next.label.toLowerCase()} (${fmtDate(next.date)}).` : '');
   const figs = $('#figs');
-  const add = (v, k) => { const d = el('div', 'fig'); d.append(el('div', 'v', v), el('div', 'k', k)); figs.append(d); };
+  const add = (v, k) => { const d = el('div', 'fig'); d.append(el('div', 'k', k), el('div', 'v', v)); figs.append(d); };
   figs.replaceChildren();
   if (site && (phase === 'beta' || phase === 'live')) {
-    $('#status-sub').textContent = `${phase === 'beta' ? 'Beta' : 'Live'} results since ${site.inception}, updated ${site.asof}.`;
+    $('#status-sub').textContent = `${phase === 'beta' ? 'Beta' : 'Live'} results since ${site.inception}, updated ${fmtDate(site.asof)}.`;
     add(money(site.nav), 'Net asset value');
     add(pct(site.fund_return), 'Fund return');
     add(pct(site.xiu_return), 'XIU, same period');
@@ -297,8 +348,8 @@ function renderPublic(hq, site) {
     const t = site.latest_trade;
     if (t) {
       const box = el('div', 'trade');
-      box.append(el('div', 'muted', `Latest trade · ${t.date} · ${t.rule_label}`));
-      box.append(el('div', 's' + (t.side === 'SHORT' || t.side === 'SELL' ? ' neg' : ''), `${t.side} ${t.shares.toLocaleString('en-CA')} ${t.ticker}`));
+      box.append(el('div', 'muted', `Latest trade, ${fmtDate(t.date)}. ${t.rule_label}.`));
+      box.append(el('div', 's' + (t.side === 'SHORT' || t.side === 'SELL' ? ' neg' : ''), `${({ BUY: 'Bought', SELL: 'Sold', SHORT: 'Sold short', COVER: 'Covered' })[t.side] || t.side} ${t.shares.toLocaleString('en-CA')} ${t.ticker} at $${t.price.toFixed(2)}`));
       box.append(el('p', '', t.rationale));
       $('#latest').replaceChildren(box);
     }
@@ -321,7 +372,7 @@ function renderPublic(hq, site) {
     const row = el('div', 'row'), track = el('div', 'track'), fill = el('div', 'fill');
     fill.style.width = Math.max(2, r.sharpe / max * 100) + '%';
     track.append(fill);
-    row.append(track, el('span', 'val', `Sharpe ${r.sharpe.toFixed(2)} · ${pct(r.ann_return)} a yr`));
+    row.append(track, el('span', 'val', `Sharpe ${r.sharpe.toFixed(2)}, ${pct(r.ann_return)} a year`));
     d.append(row);
     return d;
   }));
@@ -334,8 +385,8 @@ function renderPublic(hq, site) {
 // ---------- progress chart
 const CHART = { mode: null, data: {} };
 const LINES = {
-  real: [['fund', 'Fund', '#1E4A3D', 2.6], ['xiu', 'XIU', '#9AA8AE', 1.8], ['ew', 'Equal-weight TSX 60', '#B9852B', 1.6]],
-  sim: [['fund', 'Current rules (simulated)', '#1E4A3D', 2.6], ['xiu', 'XIU', '#9AA8AE', 1.8], ['long_only', 'Long-only design (simulated)', '#B9852B', 1.6]],
+  real: [['fund', 'Fund', '#1E4A3D', 2.4], ['xiu', 'XIU', '#9AA6A1', 1.6], ['ew', 'Equal-weight TSX 60', '#B08D3C', 1.4]],
+  sim: [['fund', 'Current rules (simulated)', '#1E4A3D', 2.4], ['xiu', 'XIU', '#9AA6A1', 1.6], ['long_only', 'Long-only design (simulated)', '#B08D3C', 1.4]],
 };
 
 function setupChart(hq, site) {
@@ -393,7 +444,7 @@ function drawChart() {
     const d = pts.map((p, i) => p[k] == null ? null : `${X(i).toFixed(1)},${Y(p[k]).toFixed(1)}`).filter(Boolean).join(' ');
     svg.append(mk('polyline', { points: d, fill: 'none', stroke: color, 'stroke-width': w, 'stroke-linejoin': 'round' }));
   });
-  const guide = mk('line', { y1: T, y2: H - B, stroke: '#15202E', 'stroke-width': 1, 'stroke-dasharray': '3 3', visibility: 'hidden' });
+  const guide = mk('line', { y1: T, y2: H - B, stroke: '#14201C', 'stroke-width': 1, 'stroke-dasharray': '3 3', visibility: 'hidden' });
   svg.append(guide);
   const dots = lines.map(([, , color]) => { const c = mk('circle', { r: 4, fill: color, stroke: '#fff', 'stroke-width': 1.5, visibility: 'hidden' }); svg.append(c); return c; });
   const show = (ev) => {

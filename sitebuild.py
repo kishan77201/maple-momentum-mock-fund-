@@ -18,6 +18,7 @@ import pandas as pd
 
 import config
 import dashboard
+import theme
 from ledger import Ledger
 from report import exposures, load_series, net_of_fees
 
@@ -26,20 +27,8 @@ RULE_LABEL = {**{r: "Monthly rebalance" for r in ("new_long", "exit_long", "new_
                                                   "hedge", "new_position", "exit")},
               **{r: "Daily risk check" for r in ("trailing_stop", "trim", "short_stop", "short_trim")}}
 
-LETTER_PAGE = """<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
-<style>
-body{{margin:0;background:#EDF1EF;color:#15202E;font:400 1.08rem/1.65 "Source Serif 4",Georgia,serif}}
-main{{max-width:860px;margin:auto;padding:32px 20px 64px}}
-h1,h2{{font-family:"Bricolage Grotesque",system-ui,sans-serif;letter-spacing:-.02em;line-height:1.15}}
-h1{{font-size:2.2rem}} h2{{font-size:1.4rem;margin-top:2.2em}}
-a{{color:#1E4A3D}} a:focus-visible{{outline:3px solid #B9852B;outline-offset:3px}}
-table{{border-collapse:collapse;width:100%;background:#fff;font:15px/1.4 "Bricolage Grotesque",sans-serif;font-variant-numeric:tabular-nums}}
-th,td{{border-bottom:1px solid #D6DEDA;padding:7px 10px;text-align:left}} th{{color:#5A6A70;font-weight:500}}
-.wrap{{overflow-x:auto}} .back{{font:600 1rem "Bricolage Grotesque",sans-serif}}
-</style></head><body><main><a class="back" href="../index.html#letters">All letters</a>
-{body}</main></body></html>"""
+def letter_page(title: str, body: str, home: str) -> str:
+    return theme.page(title, f"<article>{body}</article>", f"{home}#latest", "All letters and updates", home)
 
 
 def _pct(x):
@@ -99,8 +88,7 @@ def _letters(nav: pd.DataFrame | None, src: str = config.LETTERS_DIR, sub: str =
         body = markdown.markdown(md, extensions=["tables"])
         body = body.replace("<table>", '<div class="wrap"><table>').replace("</table>", "</table></div>")
         title = pd.Period(month, "M").strftime("%B %Y")
-        page = LETTER_PAGE.format(title=f"Maple Momentum: {label}{title} letter", body=body)
-        page = page.replace('href="../index.html#letters"', f'href="{"../" * (sub.count("/") + 1)}index.html#letters"')
+        page = letter_page(f"Maple Momentum: {label}{title} letter", body, "../" * (sub.count("/") + 1) + "index.html")
         with open(os.path.join(DOCS, sub, f"{month}.html"), "w") as fh:
             fh.write(page)
         summary = ""
@@ -112,7 +100,9 @@ def _letters(nav: pd.DataFrame | None, src: str = config.LETTERS_DIR, sub: str =
                 b0 = prior["benchmark"].iloc[-1] if not prior.empty else m["benchmark"].iloc[0]
                 summary = (f"Fund {_pct(m['nav'].iloc[-1] / f0 - 1)}, "
                            f"XIU {_pct(m['benchmark'].iloc[-1] / b0 - 1)}")
-        out.append({"href": f"{sub}/{month}.html", "title": label + title, "summary": summary})
+        published = (pd.Period(month, "M") + 1).start_time.strftime("%Y-%m-%d")
+        out.append({"href": f"{sub}/{month}.html", "title": label + title + " letter", "summary": summary,
+                    "date": published})
     return out
 
 
@@ -168,10 +158,10 @@ def build(db_path: str = config.DB_PATH) -> str:
             data["letters"] = _letters(nav, beta_letters_dir, "letters/beta", "Beta: ")
     else:
         with open(os.path.join(DOCS, "dashboard.html"), "w") as fh:
-            fh.write(LETTER_PAGE.format(title="Maple Momentum: dashboard", body=(
-                "<h1>The beta starts on December 1, 2026</h1><p>Long and short positions, exposure, every trade "
-                "with its reason, and performance will appear here after the first trading day. The official "
-                "track record starts on January 4, 2027.</p>")))
+            fh.write(theme.page("Maple Momentum: dashboard", (
+                "<h1>The beta begins at the market open on December 1, 2026</h1><p class=sub>Long and short "
+                "positions, exposure, every trade with its reason, and performance appear here once the first "
+                "trades are made. The official track record starts on January 4, 2027.</p>"), "index.html", "Fund website"))
     with open(os.path.join(DOCS, "site.json"), "w") as fh:
         json.dump(data, fh)
     import hqbuild
