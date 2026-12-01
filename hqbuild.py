@@ -142,7 +142,8 @@ def sleeve_backtest(path: str = os.path.join("research", "rule_comparison.md")) 
     text = open(path).read()
     if "## Strategy by strategy" not in text:
         return []
-    lines = [l.strip() for l in text.split("## Strategy by strategy", 1)[1].splitlines() if l.strip().startswith("|")]
+    first = text.split("## Strategy by strategy", 1)[1].split("\n## ", 1)[0]
+    lines = [l.strip() for l in first.splitlines() if l.strip().startswith("|")]
     out = []
     for l in lines[2:]:
         c = [x.strip() for x in l.strip("|").split("|")]

@@ -193,6 +193,9 @@ VARIANTS = [  # (name, config overrides, curve key for the HQ chart)
     ("Global macro only", {"SLEEVES": {"macro": 1.0}}, None),
     ("Quantitative trading only", {"SLEEVES": {"quant": 1.0}}, None),
     ("Merger arbitrage only (ETF stand-in)", {"SLEEVES": {"merger_arb": 1.0}}, None),
+    ("Proposal A: quant trades monthly", {"QUANT_REBALANCE": "monthly"}, None),
+    ("Proposal B: macro at 6% volatility", {"MACRO_TARGET_VOL": 0.06}, None),
+    ("Proposals A + B together", {"QUANT_REBALANCE": "monthly", "MACRO_TARGET_VOL": 0.06}, "prop"),
     ("Double costs + 2% borrow", {"COST_BPS": 20, "ETF_COST_BPS": 10, "BORROW_COST": 0.02}, None),
     ("Previous design: TSX long/short only", {"STRATEGY": "long_short"}, "alt"),
 ]
@@ -203,7 +206,7 @@ def cmd_compare(args):
     prices, opens = _bars(args, load_from, args.end)
     explain = make_explainer(False)            # templates only: fast and free
     rows, curves = {}, {}
-    sleeve_rows = None
+    sleeve_rows, sleeve_tables = None, []
     for name, overrides, curve in VARIANTS:
         saved = {k: getattr(config, k) for k in overrides}
         for k, v in overrides.items():
@@ -215,6 +218,8 @@ def cmd_compare(args):
                 curves[curve] = pd.read_sql("SELECT date, nav, benchmark FROM nav ORDER BY date", ledger.db)
             if name == VARIANTS[0][0] and config.multi():
                 sleeve_rows = sleeve_summary(ledger)
+            elif curve == "prop" and config.multi():
+                sleeve_tables.append((name, sleeve_summary(ledger)))
             ledger.db.close()
         finally:
             for k, v in saved.items():
@@ -253,6 +258,12 @@ def cmd_compare(args):
                "| --- | --- | --- | --- | --- | --- | --- |"]
         md += [f"| {s['name']} | {s['share']:.0%} | {s['ann']:.1%} | {s['vol']:.1%} | {s['sharpe']:.2f} | "
                f"{s['mdd']:.1%} | {s['corr']:.2f} |" for s in sleeve_rows]
+    for title, rows_ in sleeve_tables:
+        md += ["", f"## Strategy by strategy: {title}", "",
+               "| Strategy | Capital share | Return / yr | Volatility | Sharpe | Worst drop | Correlation with XIU |",
+               "| --- | --- | --- | --- | --- | --- | --- |"]
+        md += [f"| {s['name']} | {s['share']:.0%} | {s['ann']:.1%} | {s['vol']:.1%} | {s['sharpe']:.2f} | "
+               f"{s['mdd']:.1%} | {s['corr']:.2f} |" for s in rows_]
     path = args.out
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     with open(path, "w") as fh:

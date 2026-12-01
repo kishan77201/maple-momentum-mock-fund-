@@ -67,14 +67,14 @@ def _ann_vol(r: pd.Series) -> float:
     return float(v) if v and np.isfinite(v) and v > 1e-4 else float("nan")
 
 
-def scale_to_target(w: pd.Series, rets: pd.DataFrame) -> tuple[pd.Series, float, float]:
+def scale_to_target(w: pd.Series, rets: pd.DataFrame, target: float | None = None) -> tuple[pd.Series, float, float]:
     """Scale raw weights to the sleeve's volatility target, within the per-ETF and gross caps."""
     w = w[w.abs() > 1e-9]
     if w.empty:
         return w, 0.0, 0.0
     cov = rets[w.index].iloc[-config.COV_LOOKBACK:].cov() * 252
     vol = float(np.sqrt(max(w @ cov @ w, 0)))
-    k = config.SLEEVE_TARGET_VOL / vol if vol > 0 else 0.0
+    k = (target or config.SLEEVE_TARGET_VOL) / vol if vol > 0 else 0.0
     w = (w * k).clip(-config.ETF_MAX_WEIGHT, config.ETF_MAX_WEIGHT)
     gross = w.abs().sum()
     if gross > config.SLEEVE_MAX_GROSS:
@@ -205,6 +205,14 @@ def _weekly(date, prev_date, inception):
     return inception or date.isocalendar()[1] != prev_date.isocalendar()[1] or (date - prev_date).days > 6
 
 
+def _due(freq):
+    def due(date, prev_date, inception):
+        if freq == "monthly":
+            return inception or date.month != prev_date.month
+        return _weekly(date, prev_date, inception)
+    return due
+
+
 class _ETFSleeve:
     min_cash = False                     # these sleeves may borrow up to their gross limit
     cost_bps = property(lambda self: config.ETF_COST_BPS)
@@ -237,6 +245,10 @@ class TrendFollowing(_ETFSleeve):
     key = "quant"
 
     @staticmethod
+    def rebalance_due(date, prev_date, inception):
+        return _due(config.QUANT_REBALANCE)(date, prev_date, inception)
+
+    @staticmethod
     def plan_rebalance(ledger, pos, hist, fill, nav, date):
         use = _usable(hist)
         rets = np.log(hist[use]).diff().dropna(how="all")
@@ -250,17 +262,21 @@ class TrendFollowing(_ETFSleeve):
             s = _hysteresis(s, side)
             raw[t] = s / v / len(use)
             info[t] = {"trend_signal": round(s, 3), "volatility": round(v, 4), **r}
-        w, est, k = scale_to_target(pd.Series(raw, dtype=float), rets)
+        w, est, k = scale_to_target(pd.Series(raw, dtype=float), rets, config.QUANT_TARGET_VOL)
 
         def facts(t):
             cls, name = ASSETS.get(t, ("Other", t))
             return {"asset": name, "asset_class": cls, **info.get(t, {}), "sleeve_vol_estimate": round(est, 4),
-                    "vol_target": config.SLEEVE_TARGET_VOL, "sleeve_gross_after": round(float(w.abs().sum()), 3)}
+                    "vol_target": config.QUANT_TARGET_VOL, "rebalance": config.QUANT_REBALANCE, "sleeve_gross_after": round(float(w.abs().sum()), 3)}
         return _orders(pos, w, fill, nav, config.QUANT_BAND, "trend", facts), round(float(w.abs().sum()), 3)
 
 
 class GlobalMacro(_ETFSleeve):
     key = "macro"
+
+    @staticmethod
+    def rebalance_due(date, prev_date, inception):
+        return _due(config.MACRO_REBALANCE)(date, prev_date, inception)
 
     @staticmethod
     def plan_rebalance(ledger, pos, hist, fill, nav, date):
@@ -275,11 +291,11 @@ class GlobalMacro(_ETFSleeve):
             tilt = macro_tilt(t, g)
             raw[t] = BUDGET.get(t, 0.25) * tilt / v
             info[t] = {"macro_tilt": round(tilt, 3), "volatility": round(v, 4)}
-        w, est, k = scale_to_target(pd.Series(raw, dtype=float), rets)
+        w, est, k = scale_to_target(pd.Series(raw, dtype=float), rets, config.MACRO_TARGET_VOL)
 
         def facts(t):
             cls, name = ASSETS.get(t, ("Other", t))
             return {"asset": name, "asset_class": cls, **info.get(t, {}), "signals": g,
-                    "sleeve_vol_estimate": round(est, 4), "vol_target": config.SLEEVE_TARGET_VOL,
+                    "sleeve_vol_estimate": round(est, 4), "vol_target": config.MACRO_TARGET_VOL,
                     "sleeve_gross_after": round(float(w.abs().sum()), 3)}
         return _orders(pos, w, fill, nav, config.MACRO_BAND, "macro", facts), round(float(w.abs().sum()), 3)

@@ -26,7 +26,11 @@ SLEEVE_NAMES = {"macro": "Global macro", "quant": "Quantitative trading",
                 "equity_ls": "Long/short equity", "merger_arb": "Merger arbitrage", "": "Fund"}
 
 # Macro and quant sleeves (ETFs across asset classes)
-SLEEVE_TARGET_VOL = 0.10            # each of macro and quant aims for ~10% annualized volatility
+SLEEVE_TARGET_VOL = 0.10            # default volatility target for the ETF sleeves
+MACRO_TARGET_VOL = 0.10             # global macro aims for ~10% annualized volatility
+QUANT_TARGET_VOL = 0.10             # quantitative trading aims for ~10% annualized volatility
+MACRO_REBALANCE = "weekly"          # "weekly" or "monthly" (first trading day of the period)
+QUANT_REBALANCE = "weekly"
 SLEEVE_MAX_GROSS = 2.0              # long + short positions at most 2x the sleeve's capital
 ETF_MAX_WEIGHT = 0.60               # no single ETF above 60% of its sleeve
 MACRO_BAND = 0.05                   # trade only if a position is >5 pp of the sleeve away from target
