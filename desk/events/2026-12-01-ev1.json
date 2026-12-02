@@ -281,7 +281,7 @@
    "sleeve": "merger_arb"
   }
  ],
- "status": "open",
+ "status": "decided",
  "already_in_prices": -3454.64,
  "choices": [
   {
@@ -328,5 +328,36 @@
  "note": "Modelled on a real past crisis, applied to today's positions with real historical prices. Which crisis, and what really happened next, is revealed after the choice.",
  "ledger": "beta",
  "created": "2026-12-01",
- "positions_as_of": "2026-12-01"
+ "positions_as_of": "2026-12-01",
+ "choice": "C",
+ "path": "continues",
+ "result": -5909.33,
+ "by_sleeve": {
+  "macro": 1394.25,
+  "quant": -5621.83,
+  "equity_ls": -240.49,
+  "merger_arb": -1654.93
+ },
+ "hedge_pnl": 213.66,
+ "cost": 0.0,
+ "best_choice_in_hindsight": "B",
+ "reputation_change": 0,
+ "revealed": "Yen carry-trade unwind, August 2024",
+ "all_results": {
+  "A": -6122.99,
+  "B": -5805.2,
+  "C": -5909.33,
+  "D": -7965.36
+ },
+ "window": {
+  "shock": [
+   "2024-07-31",
+   "2024-08-05"
+  ],
+  "after": [
+   "2024-08-05",
+   "2024-08-30"
+  ]
+ },
+ "decided_on": "2026-12-02"
 }
