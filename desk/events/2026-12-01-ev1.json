@@ -1,0 +1,332 @@
+{
+ "id": "2026-12-01-ev1",
+ "kind": "replay",
+ "replay": 6,
+ "severity": "historical",
+ "simulated": true,
+ "headline": "The yen surges and a crowded carry trade unwinds; Japan's market falls 12% in a day",
+ "background": "Leveraged positions funded in yen are dumped worldwide and volatility spikes.",
+ "p_continue": 0.45,
+ "nav_at_event": 499328.39,
+ "gross_at_event": 1.357,
+ "holdings": [
+  {
+   "ticker": "DBC",
+   "value": -5684.80001449585,
+   "sleeve": "macro"
+  },
+  {
+   "ticker": "EEM",
+   "value": 1933.43994140625,
+   "sleeve": "macro"
+  },
+  {
+   "ticker": "EFA",
+   "value": 7272.0,
+   "sleeve": "macro"
+  },
+  {
+   "ticker": "FXC",
+   "value": -15396.75006866455,
+   "sleeve": "macro"
+  },
+  {
+   "ticker": "FXE",
+   "value": -12423.560302734375,
+   "sleeve": "macro"
+  },
+  {
+   "ticker": "FXY",
+   "value": 5697.999954223633,
+   "sleeve": "macro"
+  },
+  {
+   "ticker": "GLD",
+   "value": -2975.5799560546875,
+   "sleeve": "macro"
+  },
+  {
+   "ticker": "IEF",
+   "value": 53768.878005981445,
+   "sleeve": "macro"
+  },
+  {
+   "ticker": "SPY",
+   "value": 5912.39990234375,
+   "sleeve": "macro"
+  },
+  {
+   "ticker": "TLT",
+   "value": 30434.278953552246,
+   "sleeve": "macro"
+  },
+  {
+   "ticker": "UUP",
+   "value": 20966.90989303589,
+   "sleeve": "macro"
+  },
+  {
+   "ticker": "XBB.TO",
+   "value": 71512.6896018982,
+   "sleeve": "macro"
+  },
+  {
+   "ticker": "XIU.TO",
+   "value": 6279.000091552734,
+   "sleeve": "macro"
+  },
+  {
+   "ticker": "DBC",
+   "value": -5176.1600131988525,
+   "sleeve": "quant"
+  },
+  {
+   "ticker": "EEM",
+   "value": -2900.159912109375,
+   "sleeve": "quant"
+  },
+  {
+   "ticker": "FXC",
+   "value": -69456.45030975342,
+   "sleeve": "quant"
+  },
+  {
+   "ticker": "FXE",
+   "value": -89770.2421875,
+   "sleeve": "quant"
+  },
+  {
+   "ticker": "GLD",
+   "value": -11902.31982421875,
+   "sleeve": "quant"
+  },
+  {
+   "ticker": "UUP",
+   "value": 90208.55953979492,
+   "sleeve": "quant"
+  },
+  {
+   "ticker": "ABX.TO",
+   "value": -2820.950050354004,
+   "sleeve": "equity_ls"
+  },
+  {
+   "ticker": "AEM.TO",
+   "value": -2664.310073852539,
+   "sleeve": "equity_ls"
+  },
+  {
+   "ticker": "BCE.TO",
+   "value": -2830.9200496673584,
+   "sleeve": "equity_ls"
+  },
+  {
+   "ticker": "BMO.TO",
+   "value": 3565.760009765625,
+   "sleeve": "equity_ls"
+  },
+  {
+   "ticker": "BNS.TO",
+   "value": 3605.9999084472656,
+   "sleeve": "equity_ls"
+  },
+  {
+   "ticker": "CCL-B.TO",
+   "value": 3750.840087890625,
+   "sleeve": "equity_ls"
+  },
+  {
+   "ticker": "CCO.TO",
+   "value": -2849.1000366210938,
+   "sleeve": "equity_ls"
+  },
+  {
+   "ticker": "CLS.TO",
+   "value": -2961.4498901367188,
+   "sleeve": "equity_ls"
+  },
+  {
+   "ticker": "CM.TO",
+   "value": -2800.599884033203,
+   "sleeve": "equity_ls"
+  },
+  {
+   "ticker": "CNQ.TO",
+   "value": 3646.6199340820312,
+   "sleeve": "equity_ls"
+  },
+  {
+   "ticker": "CNR.TO",
+   "value": 3690.1998901367188,
+   "sleeve": "equity_ls"
+  },
+  {
+   "ticker": "CP.TO",
+   "value": 3794.8399658203125,
+   "sleeve": "equity_ls"
+  },
+  {
+   "ticker": "CTC-A.TO",
+   "value": 3628.800048828125,
+   "sleeve": "equity_ls"
+  },
+  {
+   "ticker": "CVE.TO",
+   "value": 3738.8799438476562,
+   "sleeve": "equity_ls"
+  },
+  {
+   "ticker": "ENB.TO",
+   "value": -2882.0401153564453,
+   "sleeve": "equity_ls"
+  },
+  {
+   "ticker": "FM.TO",
+   "value": -2876.400077819824,
+   "sleeve": "equity_ls"
+  },
+  {
+   "ticker": "FTS.TO",
+   "value": 3699.9598388671875,
+   "sleeve": "equity_ls"
+  },
+  {
+   "ticker": "GIL.TO",
+   "value": -2774.7999572753906,
+   "sleeve": "equity_ls"
+  },
+  {
+   "ticker": "K.TO",
+   "value": -2834.580093383789,
+   "sleeve": "equity_ls"
+  },
+  {
+   "ticker": "MG.TO",
+   "value": 3761.75,
+   "sleeve": "equity_ls"
+  },
+  {
+   "ticker": "NA.TO",
+   "value": -2765.139923095703,
+   "sleeve": "equity_ls"
+  },
+  {
+   "ticker": "NTR.TO",
+   "value": -2817.640106201172,
+   "sleeve": "equity_ls"
+  },
+  {
+   "ticker": "PPL.TO",
+   "value": 3742.4400634765625,
+   "sleeve": "equity_ls"
+  },
+  {
+   "ticker": "RY.TO",
+   "value": 3441.3600158691406,
+   "sleeve": "equity_ls"
+  },
+  {
+   "ticker": "SU.TO",
+   "value": 3720.9901428222656,
+   "sleeve": "equity_ls"
+  },
+  {
+   "ticker": "TD.TO",
+   "value": 3620.5401611328125,
+   "sleeve": "equity_ls"
+  },
+  {
+   "ticker": "TECK-B.TO",
+   "value": -2891.519989013672,
+   "sleeve": "equity_ls"
+  },
+  {
+   "ticker": "WN.TO",
+   "value": 3689.919921875,
+   "sleeve": "equity_ls"
+  },
+  {
+   "ticker": "WSP.TO",
+   "value": -2844.4500732421875,
+   "sleeve": "equity_ls"
+  },
+  {
+   "ticker": "AAV.TO",
+   "value": 12208.220034599304,
+   "sleeve": "merger_arb"
+  },
+  {
+   "ticker": "ASH",
+   "value": 12311.760314941406,
+   "sleeve": "merger_arb"
+  },
+  {
+   "ticker": "BMBL",
+   "value": 12248.380466461182,
+   "sleeve": "merger_arb"
+  },
+  {
+   "ticker": "INSM",
+   "value": 12133.189956665039,
+   "sleeve": "merger_arb"
+  },
+  {
+   "ticker": "LIND",
+   "value": 12148.36018371582,
+   "sleeve": "merger_arb"
+  },
+  {
+   "ticker": "PERI",
+   "value": 12151.2602891922,
+   "sleeve": "merger_arb"
+  }
+ ],
+ "status": "open",
+ "already_in_prices": -3454.64,
+ "choices": [
+  {
+   "key": "A",
+   "name": "Stick to the rules",
+   "benefit": "No extra trading costs, keeps the fund's discipline, and captures any rebound in full.",
+   "flaw": "Fully exposed if the move keeps going.",
+   "worst": -5181.96,
+   "best": -1727.32,
+   "if_continues": -5181.96,
+   "if_rebounds": -1727.32
+  },
+  {
+   "key": "B",
+   "name": "Cut risk in half",
+   "benefit": "Halves any further loss if the move continues.",
+   "flaw": "Pays stressed trading costs to sell and buy back, misses half of any rebound, and overrides the rules.",
+   "worst": -5334.68,
+   "best": -3607.36,
+   "if_continues": -5334.68,
+   "if_rebounds": -3607.36
+  },
+  {
+   "key": "C",
+   "name": "Hedge: buy the yen (15% of NAV)",
+   "benefit": "Pays off if the move continues, while keeping the portfolio intact for a rebound.",
+   "flaw": "Costs a premium that is lost if markets recover, and the hedge may not match the fund's positions.",
+   "worst": -4319.79,
+   "best": -2589.49,
+   "if_continues": -4319.79,
+   "if_rebounds": -2589.49
+  },
+  {
+   "key": "D",
+   "name": "Lean in",
+   "benefit": "Captures 1.5x any rebound: the biggest gain if the panic proves overdone.",
+   "flaw": "1.5x any further loss, extra trading costs, and it breaks the spirit of the risk limits.",
+   "worst": -6553.81,
+   "best": -1371.85,
+   "if_continues": -6553.81,
+   "if_rebounds": -1371.85
+  }
+ ],
+ "note": "Modelled on a real past crisis, applied to today's positions with real historical prices. Which crisis, and what really happened next, is revealed after the choice.",
+ "ledger": "beta",
+ "created": "2026-12-01",
+ "positions_as_of": "2026-12-01"
+}

@@ -1,0 +1,70 @@
+{
+ "id": "2026-12-01-p1",
+ "simulated": true,
+ "ledger": "beta",
+ "created": "2026-12-01",
+ "prospect": {
+  "id": "2026-12-01-p1",
+  "name": "Kestrel Family Office",
+  "fictional": true,
+  "type": "family_office",
+  "type_label": "Single-family office",
+  "ask": 1100000,
+  "priorities": {
+   "return": 0.35,
+   "diversify": 0.25,
+   "track": 0.15,
+   "drawdown": 0.15,
+   "reputation": 0.1
+  },
+  "fee_sensitive": false,
+  "status": "prospect",
+  "min_track_months": 6,
+  "diligence": "Wants six months of live results, a call with the manager, and the offering memorandum."
+ },
+ "record": {
+  "days": 1,
+  "months": 0.0,
+  "ann_return": -0.0013432116931153537,
+  "cash": 0.025,
+  "sharpe": NaN,
+  "max_drawdown": 0.0,
+  "corr_xiu": NaN,
+  "aum": 499328.39415344235,
+  "backtest_sharpe": 0.69
+ },
+ "scoring": {
+  "factors": {
+   "track": 0.0,
+   "return": 0.237,
+   "sharpe": 0.288,
+   "drawdown": 1.0,
+   "diversify": 0.5,
+   "reputation": 0.5
+  },
+  "weights": {
+   "return": 0.35,
+   "diversify": 0.25,
+   "track": 0.15,
+   "drawdown": 0.15,
+   "reputation": 0.1
+  },
+  "chemistry": -0.117,
+  "score": 0.38
+ },
+ "aum_at_pitch": 499328.39415344235,
+ "questions": [
+  "What return should we expect over a full cycle, after fees?",
+  "How does this behave when stocks fall? Show me the correlation.",
+  "Your record is short. Why should we trust a backtest?",
+  "What is the worst loss you would expect, and what happens then?",
+  "Tell us about a decision under stress and how you handled it."
+ ],
+ "outcome": "introduction only",
+ "amount": 0,
+ "note": "A good first meeting, but their minimum is 6 months of live results and the fund has 0. They asked to stay in touch and revisit in about 6 months.",
+ "status": "declined",
+ "funding_date": null,
+ "fees": "",
+ "reputation_change": 0
+}
