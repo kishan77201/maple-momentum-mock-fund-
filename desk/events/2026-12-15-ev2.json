@@ -149,8 +149,22 @@
    }
   }
  },
- "status": "open",
+ "status": "decided",
  "ledger": "beta",
  "created": "2026-12-15",
- "positions_as_of": "2026-12-15"
+ "positions_as_of": "2026-12-15",
+ "choice": "B",
+ "path": "rebounds",
+ "result": -2045.02,
+ "by_sleeve": {
+  "macro": -1432.79,
+  "quant": 526.45,
+  "equity_ls": -97.77,
+  "merger_arb": -46.05
+ },
+ "hedge_pnl": 0.0,
+ "cost": 994.86,
+ "best_choice_in_hindsight": "D",
+ "reputation_change": -1,
+ "decided_on": "2026-12-16"
 }
