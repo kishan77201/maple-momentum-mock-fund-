@@ -1,0 +1,156 @@
+{
+ "id": "2026-12-15-ev2",
+ "kind": "hot_cpi",
+ "severity": "moderate",
+ "simulated": true,
+ "headline": "US inflation jumps to 5%; markets price in more rate hikes",
+ "background": "A surprise in core services inflation sends yields to new highs.",
+ "p_continue": 0.45,
+ "nav_at_event": 498004.04,
+ "gross_at_event": 1.332,
+ "already_in_prices": -2100.32,
+ "choices": [
+  {
+   "key": "A",
+   "name": "Stick to the rules",
+   "benefit": "No extra trading costs, keeps the fund's discipline, and captures any rebound in full.",
+   "flaw": "Fully exposed if the move keeps going.",
+   "worst": -4200.64,
+   "best": 0.0,
+   "if_continues": -4200.64,
+   "if_rebounds": 0.0
+  },
+  {
+   "key": "B",
+   "name": "Cut risk in half",
+   "benefit": "Halves any further loss if the move continues.",
+   "flaw": "Pays stressed trading costs to sell and buy back, misses half of any rebound, and overrides the rules.",
+   "worst": -4145.34,
+   "best": -2045.02,
+   "if_continues": -4145.34,
+   "if_rebounds": -2045.02
+  },
+  {
+   "key": "C",
+   "name": "Hedge: short long-term Treasuries (20% of NAV)",
+   "benefit": "Pays off if the move continues, while keeping the portfolio intact for a rebound.",
+   "flaw": "Costs a premium that is lost if markets recover, and the hedge may not match the fund's positions.",
+   "worst": -3486.03,
+   "best": -714.61,
+   "if_continues": -714.61,
+   "if_rebounds": -3486.03
+  },
+  {
+   "key": "D",
+   "name": "Lean in",
+   "benefit": "Captures 1.5x any rebound: the biggest gain if the panic proves overdone.",
+   "flaw": "1.5x any further loss, extra trading costs, and it breaks the spirit of the risk limits.",
+   "worst": -5748.23,
+   "best": 552.73,
+   "if_continues": -5748.23,
+   "if_rebounds": 552.73
+  }
+ ],
+ "scenarios": {
+  "A": {
+   "continues": {
+    "total": -4200.64,
+    "by_sleeve": {
+     "macro": -5731.17,
+     "quant": 2105.81,
+     "equity_ls": -391.08,
+     "merger_arb": -184.2
+    },
+    "hedge": 0.0,
+    "cost": 0.0
+   },
+   "rebounds": {
+    "total": 0.0,
+    "by_sleeve": {
+     "macro": 0.0,
+     "quant": 0.0,
+     "equity_ls": 0.0,
+     "merger_arb": 0.0
+    },
+    "hedge": 0.0,
+    "cost": 0.0
+   }
+  },
+  "B": {
+   "continues": {
+    "total": -4145.34,
+    "by_sleeve": {
+     "macro": -4298.38,
+     "quant": 1579.36,
+     "equity_ls": -293.31,
+     "merger_arb": -138.15
+    },
+    "hedge": 0.0,
+    "cost": 994.86
+   },
+   "rebounds": {
+    "total": -2045.02,
+    "by_sleeve": {
+     "macro": -1432.79,
+     "quant": 526.45,
+     "equity_ls": -97.77,
+     "merger_arb": -46.05
+    },
+    "hedge": 0.0,
+    "cost": 994.86
+   }
+  },
+  "C": {
+   "continues": {
+    "total": -714.61,
+    "by_sleeve": {
+     "macro": -5731.17,
+     "quant": 2105.81,
+     "equity_ls": -391.08,
+     "merger_arb": -184.2
+    },
+    "hedge": 3486.03,
+    "cost": 0.0
+   },
+   "rebounds": {
+    "total": -3486.03,
+    "by_sleeve": {
+     "macro": 0.0,
+     "quant": 0.0,
+     "equity_ls": 0.0,
+     "merger_arb": 0.0
+    },
+    "hedge": -3486.03,
+    "cost": 0.0
+   }
+  },
+  "D": {
+   "continues": {
+    "total": -5748.23,
+    "by_sleeve": {
+     "macro": -7163.96,
+     "quant": 2632.27,
+     "equity_ls": -488.85,
+     "merger_arb": -230.25
+    },
+    "hedge": 0.0,
+    "cost": 497.43
+   },
+   "rebounds": {
+    "total": 552.73,
+    "by_sleeve": {
+     "macro": 1432.79,
+     "quant": -526.45,
+     "equity_ls": 97.77,
+     "merger_arb": 46.05
+    },
+    "hedge": 0.0,
+    "cost": 497.43
+   }
+  }
+ },
+ "status": "open",
+ "ledger": "beta",
+ "created": "2026-12-15",
+ "positions_as_of": "2026-12-15"
+}
